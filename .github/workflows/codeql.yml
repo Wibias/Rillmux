@@ -4,31 +4,34 @@ on:
   push:
     branches: [master, main]
   pull_request:
+  workflow_dispatch:
   schedule:
     # Keep a full weekly scan even when a weekday PR skipped a language.
     - cron: "18 4 * * 1"
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
-
 permissions:
   contents: read
-  pull-requests: read
-  security-events: write
 
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       languages: ${{ steps.matrix.outputs.languages }}
+      full_scan: ${{ steps.matrix.outputs.full_scan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         with:
           filters: |
+            scan_config:
+              - '.github/workflows/codeql.yml'
             actions:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -40,6 +43,7 @@ jobs:
               - 'vite.config.ts'
               - 'tsconfig.json'
               - 'tsconfig.node.json'
+              - '.agents/**/*.mjs'
               - 'scripts/**/*.mjs'
               - 'scripts/**/*.js'
               - 'scripts/**/*.ts'
@@ -52,13 +56,13 @@ jobs:
         id: matrix
         shell: bash
         env:
-          SCHEDULE: ${{ github.event_name == 'schedule' }}
+          FULL_SCAN: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.scan_config == 'true' }}
           ACTIONS_CHANGED: ${{ steps.filter.outputs.actions }}
           JAVASCRIPT_CHANGED: ${{ steps.filter.outputs.javascript }}
           PYTHON_CHANGED: ${{ steps.filter.outputs.python }}
           RUST_CHANGED: ${{ steps.filter.outputs.rust }}
         run: |
-          if [[ "$SCHEDULE" == "true" ]]; then
+          if [[ "$FULL_SCAN" == "true" ]]; then
             languages='["actions","javascript-typescript","python","rust"]'
           else
             languages="$(jq -cn \
@@ -72,23 +76,34 @@ jobs:
                 if $rust == "true" then "rust" else empty end]')"
           fi
           echo "languages=$languages" >> "$GITHUB_OUTPUT"
+          echo "full_scan=$FULL_SCAN" >> "$GITHUB_OUTPUT"
 
   analyze:
     needs: changes
     if: needs.changes.outputs.languages != '[]'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ needs.changes.outputs.full_scan }}-${{ matrix.language }}
+      cancel-in-progress: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
         language: ${{ fromJSON(needs.changes.outputs.languages) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
+          # The JavaScript extractor skips hidden directories unless they are scan roots.
+          config: ${{ matrix.language == 'javascript-typescript' && '{"paths":[".",".agents"]}' || '' }}
           # Rust only supports buildless extraction; manual/autobuild modes are
           # rejected by current CodeQL releases.
           build-mode: none
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"

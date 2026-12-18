@@ -111,9 +111,12 @@ describe("orphaned workflow cleanup workflow", () => {
     expect(source).toContain(
       "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     );
-    expect(source).toMatch(
-      /^[ \t]+(?:-[ \t]+)?uses:[ \t]+actions\/setup-node@[0-9a-f]{40}(?:[ \t]+#[^\r\n]*)?[ \t]*\r?$/m,
+    const setupNodeRefs = Array.from(
+      source.matchAll(/^[ \t]*(?:-[ \t]+)?uses:[ \t]*["']?(actions\/setup-node@[^\s"'#]+)/gm),
+      ([, ref]) => ref,
     );
+    expect(setupNodeRefs).toHaveLength(1);
+    expect(setupNodeRefs[0]).toMatch(/^actions\/setup-node@[0-9a-f]{40}$/);
     expect(source).toContain("persist-credentials: false");
     expect(source).toMatch(/node-version: 24/);
     expect(source).toContain("run: node scripts/cleanup-orphaned-workflows.mjs");

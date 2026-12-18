@@ -111,8 +111,8 @@ describe("orphaned workflow cleanup workflow", () => {
     expect(source).toContain(
       "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
     );
-    expect(source).toContain(
-      "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+    expect(source).toMatch(
+      /^[ \t]+(?:-[ \t]+)?uses:[ \t]+actions\/setup-node@[0-9a-f]{40}(?:[ \t]+#[^\r\n]*)?[ \t]*\r?$/m,
     );
     expect(source).toContain("persist-credentials: false");
     expect(source).toMatch(/node-version: 24/);

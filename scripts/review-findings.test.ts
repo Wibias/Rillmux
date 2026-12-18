@@ -29,7 +29,9 @@ describe("full-review regression gates", () => {
       workflow.indexOf("  analyze:"),
       workflow.indexOf("    runs-on:", workflow.indexOf("  analyze:")),
     );
-    expect(analyzeHeader).not.toContain("matrix.language");
+    const analyzeIf = /^    if:[^\r\n]*(?:\r?\n {6,}\S[^\r\n]*)*/m.exec(analyzeHeader)?.[0];
+    expect(analyzeIf).toBeDefined();
+    expect(analyzeIf).not.toMatch(/\bmatrix\b/);
     expect(workflow).toContain("fromJSON(needs.changes.outputs.languages)");
   });
 

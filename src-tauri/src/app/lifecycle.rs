@@ -212,7 +212,7 @@ fn migrate_settings_file(new_dir: Option<PathBuf>) {
 }
 
 fn install_rustls_crypto_provider() {
-    // tokio-tungstenite's rustls build does not enable a crate-feature provider.
-    // EventSub panics on connect unless one is installed for the process.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    // Select the process-wide provider before EventSub or HTTP clients make TLS connections.
+    // Both provider features can be enabled through transitive dependencies.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }

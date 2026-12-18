@@ -9,10 +9,6 @@ on:
     # Keep a full weekly scan even when a weekday PR skipped a language.
     - cron: "18 4 * * 1"
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
-
 permissions:
   contents: read
 
@@ -24,6 +20,7 @@ jobs:
       pull-requests: read
     outputs:
       languages: ${{ steps.matrix.outputs.languages }}
+      full_scan: ${{ steps.matrix.outputs.full_scan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,10 +76,14 @@ jobs:
                 if $rust == "true" then "rust" else empty end]')"
           fi
           echo "languages=$languages" >> "$GITHUB_OUTPUT"
+          echo "full_scan=$FULL_SCAN" >> "$GITHUB_OUTPUT"
 
   analyze:
     needs: changes
     if: needs.changes.outputs.languages != '[]'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ needs.changes.outputs.full_scan }}-${{ matrix.language }}
+      cancel-in-progress: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

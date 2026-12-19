@@ -41,7 +41,7 @@ export function StreamGrid({
               type="button"
               className="stream-card__thumb-btn"
               onClick={() => onWatch?.(stream)}
-              aria-label={t("common:watch")}
+              aria-label={t("routes:streamWatch", { channel: stream.user_name })}
             >
               <img
                 className="stream-card__thumb"
@@ -70,9 +70,10 @@ export function StreamGrid({
                 <div className="stream-card__row">
                   <Link
                     className="stream-card__name"
+                    title={stream.user_name}
                     to={`/channel/${stream.user_login}`}
                   >
-                    {stream.user_name}
+                    <span>{stream.user_name}</span>
                     {partner ? <VerifiedBadge /> : null}
                   </Link>
                   <StreamActionsMenu

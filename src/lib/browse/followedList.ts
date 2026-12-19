@@ -43,16 +43,20 @@ export function filterFollowedStreams(
   streams: HelixStream[],
   opts: { query: string; hideMature: boolean },
 ): HelixStream[] {
-  const needle = opts.query.trim().toLowerCase();
+  const terms = opts.query.toLowerCase().match(/\S+/g);
   return streams.filter((stream) => {
     if (opts.hideMature && stream.is_mature) return false;
-    if (!needle) return true;
-    return (
-      stream.user_login.toLowerCase().includes(needle) ||
-      stream.user_name.toLowerCase().includes(needle) ||
-      stream.game_name.toLowerCase().includes(needle) ||
-      stream.title.toLowerCase().includes(needle)
-    );
+    if (!terms) return true;
+    const text = [
+      stream.user_login,
+      stream.user_name,
+      stream.game_name,
+      stream.title,
+      stream.language,
+      languageLabel(stream.language),
+      ...(stream.tags ?? []),
+    ].join(" ").toLowerCase();
+    return terms.every((term) => text.includes(term));
   });
 }
 

@@ -93,6 +93,12 @@
   background: var(--nav-hover);
 }
 
+.stream-menu__panel [role="menuitem"]:focus-visible {
+  background: var(--accent-soft);
+  outline: 2px solid var(--accent-light);
+  outline-offset: -2px;
+}
+
 .stream-menu__panel button:disabled {
   cursor: default;
   opacity: 0.6;

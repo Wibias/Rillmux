@@ -30,6 +30,10 @@ import {
 } from "./FollowedIcons";
 import "./StreamList.css";
 
+function revealRow(detail: HTMLDivElement | null) {
+  detail?.closest(".stream-list__row")?.scrollIntoView({ block: "nearest" });
+}
+
 async function openExternal(url: string) {
   if (isTauri()) {
     await openUrl(url);
@@ -66,7 +70,7 @@ function ExpandedStreamDetail({
   });
 
   return (
-    <div className="stream-list__detail">
+    <div className="stream-list__detail" ref={revealRow}>
       <div className="stream-list__detail-thumb-wrap">
         <img
           className="stream-list__detail-thumb"
@@ -76,8 +80,8 @@ function ExpandedStreamDetail({
         <span className="badge badge--live">{t("routes:liveBadge")}</span>
       </div>
       <div className="stream-list__detail-copy">
-        <Link className="stream-card__name" to={`/channel/${stream.user_login}`}>
-          {stream.user_name}
+        <Link className="stream-card__name" title={stream.user_name} to={`/channel/${stream.user_login}`}>
+          <span>{stream.user_name}</span>
           {partner ? <VerifiedBadge /> : null}
         </Link>
         <p className="stream-list__detail-title">{stream.title}</p>
@@ -188,6 +192,7 @@ export function StreamList({
                 type="button"
                 className="stream-list__expand"
                 aria-expanded={expanded}
+                title={[stream.title, stream.game_name].filter(Boolean).join(" · ")}
                 aria-label={t("routes:streamToggleDetail", {
                   channel: stream.user_name,
                 })}
@@ -210,9 +215,10 @@ export function StreamList({
                 </span>
                 <Link
                   className="stream-list__name"
+                  title={stream.user_name}
                   to={`/channel/${stream.user_login}`}
                 >
-                  {stream.user_name}
+                  <span>{stream.user_name}</span>
                   {isTwitchPartner(user) ? <VerifiedBadge /> : null}
                 </Link>
               </span>
@@ -232,7 +238,7 @@ export function StreamList({
                 <button
                   type="button"
                   className="stream-list__play"
-                  aria-label={t("common:watch")}
+                  aria-label={t("routes:streamWatch", { channel: stream.user_name })}
                   onClick={() => onWatch?.(stream)}
                 >
                   <PlayIcon />

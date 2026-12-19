@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { BrowseError } from "../../components/BrowseError";
 import { LoadingGrid } from "../../components/LoadingGrid";
 import { PageRefreshButton } from "../../components/PageRefreshButton";
 import { PinnedFavourites } from "../../components/PinnedFavourites";
@@ -15,7 +15,8 @@ import {
   ListViewIcon,
   SearchIcon,
 } from "../../components/FollowedIcons";
-import { getUsersByLogin } from "../../lib/twitch/helix";
+import { useStreamUsers } from "../../lib/browse/browseQueries";
+import { matchesHotkey, normalizeHotkey } from "../../lib/hotkeys";
 import { useSettingsStore } from "../../lib/settings/store";
 import { useFollowedLiveStreams } from "../../lib/browse/useFollowedLive";
 import {
@@ -30,18 +31,24 @@ import {
 } from "../../lib/browse/followedList";
 import "../FollowedPage.css";
 
+const SEARCH_SHORTCUT = "Ctrl+F";
+
 function useSearchShortcut(searchRef: React.RefObject<HTMLInputElement | null>) {
+  const taken = useSettingsStore((s) =>
+    Object.values(s.settings.hotkeys).some((key) => normalizeHotkey(key) === SEARCH_SHORTCUT),
+  );
   useEffect(() => {
+    if (taken) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) {
-        return;
-      }
+      if (event.defaultPrevented || event.isComposing || !searchRef.current) return;
+      if (!matchesHotkey(event, SEARCH_SHORTCUT)) return;
       event.preventDefault();
-      searchRef.current?.focus();
+      searchRef.current.select();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [searchRef]);
+  }, [searchRef, taken]);
+  return !taken;
 }
 
 function useDismissFilters(
@@ -51,13 +58,25 @@ function useDismissFilters(
 ) {
   useEffect(() => {
     if (!filtersOpen) return;
-    const onPointer = (event: PointerEvent) => {
+    const onOutside = (event: Event) => {
       if (!filtersRef.current?.contains(event.target as Node)) {
         closeFilters();
       }
     };
-    document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeFilters();
+      filtersRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
+      document.removeEventListener("keydown", onEscape);
+    };
   }, [filtersOpen, filtersRef, closeFilters]);
 }
 
@@ -76,9 +95,9 @@ function useFollowedFitSize({
   loggedIn: boolean;
   restCount: number;
 }) {
-  const [fitSize, setFitSize] = useState(12);
+  const [fitSize, setFitSize] = useState(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = fitRef.current;
     if (!node) return;
     const apply = () => {
@@ -108,41 +127,22 @@ function pageButtonNumbers(page: number, pageCount: number) {
   return Array.from({ length: 9 }, (_, index) => start + index);
 }
 
-function useFollowedUsers(
-  loggedIn: boolean,
-  userLogins: string[],
-) {
-  return useQuery({
-    queryKey: ["followed-users", userLogins],
-    enabled: loggedIn && userLogins.length > 0,
-    queryFn: async () => {
-      const page = await getUsersByLogin(userLogins);
-      const record: Record<string, (typeof page.data)[number]> = {};
-      for (const user of page.data) {
-        record[user.login.toLowerCase()] = user;
-      }
-      return record;
-    },
-  });
-}
-
 function useFollowedPageModel() {
   const { t } = useTranslation(["routes", "common"]);
-  const session = useAuthStore((s) => s.session);
+  const authLoading = useAuthStore((s) => s.loading);
   const watchStream = useWatchingStore((s) => s.watchStream);
   const settings = useSettingsStore((s) => s.settings);
   const setSettings = useSettingsStore((s) => s.setSettings);
-  const loggedIn = Boolean(session?.loggedIn && session.userId);
-  const [search, setSearch] = useState("");
+  const [search, setSearchValue] = useState("");
   const [page, setPage] = useState(1);
   const [pinsCollapsed, setPinsCollapsed] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const filtersRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
-  const { query, streams } = useFollowedLiveStreams();
+  const { query, streams, loggedIn, partial, failed, retry } = useFollowedLiveStreams();
 
-  useSearchShortcut(searchRef);
+  const showShortcut = useSearchShortcut(searchRef);
   useDismissFilters(filtersOpen, filtersRef, () => setFiltersOpen(false));
 
   const refreshing = query.isFetching && !query.isFetchingNextPage;
@@ -170,28 +170,19 @@ function useFollowedPageModel() {
     loggedIn,
     restCount: rest.length,
   });
-  const paged = paginateItems(rest, page, fitSize);
-  const userLogins = useMemo(
-    () => [
-      ...new Set(
-        [...pinned, ...paged.pageItems].map((stream) =>
-          stream.user_login.toLowerCase(),
-        ),
-      ),
-    ],
-    [pinned, paged.pageItems],
+  const paged = useMemo(
+    () => paginateItems(rest, page, fitSize || 1),
+    [rest, page, fitSize],
   );
-  const usersQuery = useFollowedUsers(loggedIn, userLogins);
-  const usersByLogin = usersQuery.data ?? {};
-
-  useEffect(() => {
-    setPage(1);
-  }, [
-    search,
-    settings.gui.followedSort,
-    settings.gui.followedView,
-    settings.gui.hideMatureFollowed,
+  const usersByLogin = useStreamUsers([
+    { data: pinsCollapsed ? [] : pinned },
+    { data: fitSize ? paged.pageItems : [] },
   ]);
+
+  function setSearch(value: string) {
+    setSearchValue(value);
+    setPage(1);
+  }
 
   function patchGui(
     patch: Partial<{
@@ -201,6 +192,7 @@ function useFollowedPageModel() {
       pinnedFollowed: string[];
     }>,
   ) {
+    if (!patch.pinnedFollowed) setPage(1);
     setSettings({ gui: { ...settings.gui, ...patch } });
   }
 
@@ -216,6 +208,11 @@ function useFollowedPageModel() {
   return {
     t,
     loggedIn,
+    authLoading,
+    partial,
+    failed,
+    retry,
+    showShortcut,
     search,
     setSearch,
     searchRef,
@@ -247,6 +244,7 @@ function FollowedToolbar({ model }: { model: FollowedPageModel }) {
   const {
     t,
     search,
+    showShortcut,
     setSearch,
     searchRef,
     filtersRef,
@@ -266,23 +264,30 @@ function FollowedToolbar({ model }: { model: FollowedPageModel }) {
         </span>
         <input
           ref={searchRef}
+          type="search"
           className="input"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("routes:followedSearch")}
-          aria-label={t("routes:followedSearch")}
+          title={t("routes:followedSearchHint")}
+          aria-label={t("routes:followedSearchHint")}
+          aria-keyshortcuts={showShortcut ? "Control+F" : undefined}
         />
-        <span className="followed-search__hint">Ctrl+K</span>
+        {showShortcut && !search ? (
+          <span className="followed-search__hint" aria-hidden>{SEARCH_SHORTCUT}</span>
+        ) : null}
       </label>
       <div className="followed-filters" ref={filtersRef}>
         <button
           type="button"
           className="button-secondary followed-toolbar__action"
+          aria-label={settings.gui.hideMatureFollowed ? t("routes:followedFiltersActive") : undefined}
           aria-expanded={filtersOpen}
           onClick={() => setFiltersOpen((value) => !value)}
         >
           <FilterIcon />
           {t("routes:followedFilters")}
+          {settings.gui.hideMatureFollowed ? <span className="followed-filters__count">1</span> : null}
         </button>
         {filtersOpen ? (
           <div className="followed-filters__panel">
@@ -305,7 +310,7 @@ function FollowedToolbar({ model }: { model: FollowedPageModel }) {
         onChange={(event) =>
           patchGui({ followedSort: event.target.value as FollowedSort })
         }
-        aria-label={t("routes:followedSortViewersDesc")}
+        aria-label={t("routes:followedSort")}
       >
         <option value="viewers-desc">{t("routes:followedSortViewersDesc")}</option>
         <option value="viewers-asc">{t("routes:followedSortViewersAsc")}</option>
@@ -315,7 +320,7 @@ function FollowedToolbar({ model }: { model: FollowedPageModel }) {
       <div
         className="followed-views"
         role="group"
-        aria-label={t("routes:followedViewGrid")}
+        aria-label={t("routes:followedView")}
       >
         <button
           type="button"
@@ -341,6 +346,7 @@ function FollowedToolbar({ model }: { model: FollowedPageModel }) {
       <PageRefreshButton
         iconOnly
         refreshing={refreshing}
+        disabled={query.isFetching}
         onRefresh={() => void query.refetch()}
       />
     </div>
@@ -371,7 +377,7 @@ function FollowedStreams({ model }: { model: FollowedPageModel }) {
         onTogglePin={onTogglePin}
         usersByLogin={usersByLogin}
       />
-      <div className="followed-fit" ref={fitRef}>
+      <div className="followed-fit" ref={fitRef} hidden={!paged.pageItems.length}>
         {settings.gui.followedView === "list" ? (
           <StreamList
             streams={paged.pageItems}
@@ -396,35 +402,91 @@ function FollowedStreams({ model }: { model: FollowedPageModel }) {
   );
 }
 
+function FollowedEmpty({ model }: { model: FollowedPageModel }) {
+  const { t, search, streams, setSearch, searchRef, filtersRef, setFiltersOpen } = model;
+  const searching = Boolean(search.trim());
+  if (!streams.length) {
+    return <div className="empty-panel" role="status"><strong>{t("routes:followedEmpty")}</strong></div>;
+  }
+
+  function editFilters() {
+    filtersRef.current?.querySelector("button")?.focus();
+    setFiltersOpen(true);
+  }
+
+  return (
+    <div className="empty-panel empty-panel--hero">
+      <span className="empty-panel__icon" aria-hidden>
+        {searching ? <SearchIcon size={32} /> : <FilterIcon />}
+      </span>
+      <div>
+        <strong role="status">
+          {t(searching ? "routes:followedNoMatch" : "routes:followedFiltered")}
+        </strong>
+        {searching && model.settings.gui.hideMatureFollowed ? (
+          <p className="muted">{t("routes:followedMatureHidden")}</p>
+        ) : null}
+        <div className="empty-panel__actions">
+          {searching ? (
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                setSearch("");
+                searchRef.current?.focus();
+              }}
+            >
+              {t("routes:followedClearSearch")}
+            </button>
+          ) : null}
+          {model.settings.gui.hideMatureFollowed ? (
+            <button type="button" className="button-secondary" onClick={editFilters}>
+              {t("routes:followedEditFilters")}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FollowedBody({ model }: { model: FollowedPageModel }) {
-  const { t, loggedIn, query, streams } = model;
+  const { t, loggedIn, authLoading, query, partial, failed, retry, pinned, rest } = model;
+  const hasResults = pinned.length + rest.length > 0;
   return (
     <div className="followed-body">
-      {!loggedIn ? (
+      {!loggedIn && !authLoading ? (
         <p className="muted">{t("routes:followedLoginRequired")}</p>
       ) : null}
-      {query.isLoading ? <LoadingGrid /> : null}
-      {query.isError ? (
-        <p className="muted">{(query.error as Error).message}</p>
+      {loggedIn && failed ? (
+        <BrowseError
+          message={t(partial ? "routes:followedPartial" : "routes:followedError")}
+          onRetry={retry}
+          busy={query.isFetching}
+        />
       ) : null}
-      {loggedIn && !query.isLoading && streams.length === 0 ? (
-        <div className="empty-panel">
-          <strong>{t("routes:followedEmpty")}</strong>
-        </div>
+      {hasResults ? (
+        <FollowedStreams model={model} />
+      ) : loggedIn && query.isSuccess && !partial ? (
+        <FollowedEmpty model={model} />
+      ) : !failed && (authLoading || loggedIn) ? (
+        <LoadingGrid />
       ) : null}
-      {streams.length ? <FollowedStreams model={model} /> : null}
     </div>
   );
 }
 
 function FollowedPager({ model }: { model: FollowedPageModel }) {
-  const { t, streams, rest, paged, pageButtons, setPage } = model;
-  if (!streams.length || !rest.length) return null;
+  const { t, rest, paged, pageButtons, setPage, pinned, partial } = model;
+  if (!rest.length) return null;
+  const range = pinned.length
+    ? partial ? "routes:followedLoadedUnpinned" : "routes:followedShowingUnpinned"
+    : partial ? "routes:followedLoaded" : "routes:followedShowing";
 
   return (
     <div className="followed-pager">
-      <p className="muted">
-        {t("routes:followedShowing", {
+      <p className="muted" role="status">
+        {t(range, {
           start: paged.start,
           end: paged.end,
           total: rest.length,
@@ -454,6 +516,7 @@ function FollowedPager({ model }: { model: FollowedPageModel }) {
             key={number}
             type="button"
             className={number === paged.page ? "is-active" : ""}
+            aria-current={number === paged.page ? "page" : undefined}
             onClick={() => setPage(number)}
           >
             {number}

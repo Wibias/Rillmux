@@ -3,6 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useAuthStore } from "../auth/store";
 import { followedStreamsQueryKey } from "../notifications/followedLive";
 import { getFollowedStreams, LIVE_STREAM_QUERY } from "../twitch/helix";
+import { hasRemainingCursor, nextCursor, uniquePageItems } from "./browseQueries";
 
 export function useFollowedLiveStreams() {
   const session = useAuthStore((s) => s.session);
@@ -14,20 +15,34 @@ export function useFollowedLiveStreams() {
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       getFollowedStreams(session!.userId!, pageParam),
-    getNextPageParam: (last) => last.pagination?.cursor,
+    getNextPageParam: nextCursor,
     ...LIVE_STREAM_QUERY,
   });
 
+  const { isSuccess, isFetching, hasNextPage, fetchNextPage } = query;
   useEffect(() => {
-    if (query.hasNextPage && !query.isFetchingNextPage) {
-      void query.fetchNextPage();
+    // The shell, tray and current route all observe this query. Share in-flight
+    // work and leave an exhausted retry to the user or the next normal refresh.
+    if (loggedIn && isSuccess && hasNextPage && !isFetching) {
+      void fetchNextPage({ cancelRefetch: false });
     }
-  }, [query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
+  }, [loggedIn, isSuccess, hasNextPage, isFetching, fetchNextPage]);
 
   const streams = useMemo(
-    () => query.data?.pages.flatMap((page) => page.data) ?? [],
-    [query.data],
+    () => loggedIn ? uniquePageItems(query.data?.pages) : [],
+    [loggedIn, query.data],
   );
 
-  return { query, streams, loggedIn };
+  const partial = hasRemainingCursor(query.data?.pages);
+  const complete = loggedIn && isSuccess && !isFetching && !partial;
+  const failed = query.isError || (partial && !hasNextPage);
+  function retry() {
+    if (query.isFetchNextPageError) {
+      void fetchNextPage({ cancelRefetch: false });
+    } else {
+      void query.refetch({ cancelRefetch: false });
+    }
+  }
+
+  return { query, streams, loggedIn, partial, complete, failed, retry };
 }

@@ -1247,15 +1247,27 @@ async function driveBrowseNav(state, dryRun) {
   }
   return withCdp(state, async (session) => {
     await session.send("Page.navigate", { url: `${state.origin}/` });
-    await session.evaluate(CLICK_JS("Top streams"));
+    // Page.navigate resolves before the new shell has mounted its links.
     await waitEval(
       session,
       SNAPSHOT_JS,
-      (snap) => snap.pathname === "/streams",
+      (snap) => snapshotReady(snap) && !snap.splash && snap.pathname === "/" &&
+        snap.nav.some((link) => link.href === "/streams" && link.text === "Top streams"),
+      15_000,
+      "Followed navigation ready",
+    );
+    const streams = await session.evaluate(CLICK_JS("Top streams"));
+    if (!streams?.ok) throw new Error('Could not click "Top streams"');
+    await waitEval(
+      session,
+      SNAPSHOT_JS,
+      (snap) => snap.pathname === "/streams" &&
+        snap.headings.some((h) => h.tag === "h1" && h.text === "Top streams"),
       10_000,
       "/streams",
     );
-    await session.evaluate(CLICK_JS("About"));
+    const about = await session.evaluate(CLICK_JS("About"));
+    if (!about?.ok) throw new Error('Could not click "About"');
     const snap = await waitEval(
       session,
       SNAPSHOT_JS,

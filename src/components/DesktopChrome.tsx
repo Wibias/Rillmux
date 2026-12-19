@@ -26,9 +26,8 @@ export function DesktopChrome() {
   );
   const hydrated = useSettingsStore((s) => s.hydrated);
   const userId = useAuthStore((s) => s.session?.userId);
-  const { streams, loggedIn } = useFollowedLiveStreams();
-  const knownLive = useRef<Set<string>>(new Set());
-  const primed = useRef(false);
+  const { streams, loggedIn, complete } = useFollowedLiveStreams();
+  const knownLive = useRef<Set<string> | null>(null);
   const closeToTrayRef = useRef(closeToTray);
   useEffect(() => {
     closeToTrayRef.current = closeToTray;
@@ -121,19 +120,12 @@ export function DesktopChrome() {
   }, [hydrated, t]);
 
   useEffect(() => {
-    primed.current = false;
-    knownLive.current = new Set();
-  }, [userId]);
+    knownLive.current = null;
+  }, [userId, loggedIn, notifyFollowed]);
 
   useEffect(() => {
-    if (!notifyFollowed || !loggedIn) return;
+    if (!hydrated || !notifyFollowed || !complete) return;
     const next = liveFollowedLogins(streams);
-
-    if (!primed.current) {
-      knownLive.current = next;
-      primed.current = true;
-      return;
-    }
 
     const newlyLive = newlyLiveFollowedLogins(knownLive.current, next).filter(
       (login) =>
@@ -146,6 +138,7 @@ export function DesktopChrome() {
 
     if (!newlyLive.length || !isTauri()) return;
 
+    let cancelled = false;
     void (async () => {
       const {
         isPermissionGranted,
@@ -154,10 +147,10 @@ export function DesktopChrome() {
       } = await import("@tauri-apps/plugin-notification");
 
       let granted = await isPermissionGranted();
-      if (!granted) {
+      if (!granted && !cancelled) {
         granted = (await requestPermission()) === "granted";
       }
-      if (!granted) return;
+      if (!granted || cancelled) return;
 
       for (const login of newlyLive.slice(0, 3)) {
         const stream = streams.find(
@@ -170,8 +163,11 @@ export function DesktopChrome() {
           body: stream?.title ?? t("routes:notifyLiveBody"),
         });
       }
-    })();
-  }, [loggedIn, mutedFollowed, notifyFollowed, streams, t]);
+    })().catch((error: unknown) => console.warn("Live notification failed", error));
+    return () => {
+      cancelled = true;
+    };
+  }, [complete, hydrated, mutedFollowed, notifyFollowed, streams, t, userId]);
 
   return null;
 }

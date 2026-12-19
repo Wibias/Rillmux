@@ -3509,7 +3509,7 @@ dependencies = [
 
 [[package]]
 name = "rillmux"
-version = "0.5.27"
+version = "0.5.28"
 dependencies = [
  "futures-util",
  "keyring",

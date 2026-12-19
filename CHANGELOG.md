@@ -12,6 +12,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
 
+## [0.5.28] - 2026-12-19
+
+### Added
+
+- Press Ctrl+F on Followed to search across channel names, titles, games, languages, and tags. Custom shortcuts take priority.
+- Use the arrow keys, Home, and End to navigate stream menus. Escape returns focus to the channel's menu button.
+
+### Changed
+
+- Top streams uses your saved language filter from the first request and skips previously loaded profiles when adding pages.
+- Pinned favourites show how many channels are pinned and when to scroll for more.
+- Categories open while viewer counts load. A plus sign marks partial counts, and unavailable counts stay blank.
+
+### Fixed
+
+- Live alerts now wait for the full list and skip channels already live when Rillmux starts.
+- Overlapping pages no longer duplicate entries. Failed requests stop retrying in a loop and keep loaded results available.
+- Followed shows complete rows and brings expanded details into view, including on the last row.
+- Clearing a search preserves the mature content filter. You can edit the filter directly from the empty results.
+- Twitch search and Multistream distinguish failed requests from empty results and let you retry the affected section.
+
+### Internal
+
+- Updated dependencies and GitHub Actions, expanded CodeQL coverage, and switched the Rustls provider to AWS-LC.
+- Fixed a timing issue in the browser navigation check.
+
 ## [0.5.27] - 2026-11-23
 
 ### Changed

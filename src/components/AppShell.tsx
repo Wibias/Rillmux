@@ -85,7 +85,7 @@ const secondaryLinks = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation("nav");
   const { t: tc } = useTranslation("common");
-  const { streams, loggedIn } = useFollowedLiveStreams();
+  const { streams, loggedIn, query, partial } = useFollowedLiveStreams();
   const [subbar, setSubbar] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -138,8 +138,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Icon />
                       )}
                       <span>{t(link.key)}</span>
-                      {link.key === "followed" && loggedIn ? (
-                        <span className="shell__link-count">{streams.length}</span>
+                      {link.key === "followed" && loggedIn && query.data ? (
+                        <span className="shell__link-count">
+                          {streams.length}{partial ? "+" : ""}
+                        </span>
                       ) : null}
                     </>
                   )}

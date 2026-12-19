@@ -9,9 +9,10 @@ export function liveFollowedLogins(
 }
 
 export function newlyLiveFollowedLogins(
-  previous: Set<string>,
+  previous: Set<string> | null,
   next: Set<string>,
 ): string[] {
+  if (!previous) return [];
   return [...next].filter((login) => !previous.has(login));
 }
 

@@ -176,7 +176,11 @@ export interface HelixGame {
   id: string;
   name: string;
   box_art_url: string;
-  viewer_count?: number;
+}
+
+export interface GameViewerCount {
+  count: number;
+  partial: boolean;
 }
 
 export interface HelixChannel {
@@ -210,40 +214,32 @@ export function gameBoxArt(url: string, width = 285, height = 380): string {
   return url.replace(/\d+x\d+(?=\.\w+)/, sized);
 }
 
-async function getStreamsByGameIds(gameIds: string[]): Promise<HelixStream[]> {
-  if (!gameIds.length) return [];
-  const streams: HelixStream[] = [];
+/** One sample per batch. A category missing from the sample has no known total. */
+export async function getGameViewerCounts(
+  gameIds: string[],
+): Promise<Record<string, GameViewerCount>> {
+  const viewers: Record<string, GameViewerCount> = Object.create(null);
   for (let i = 0; i < gameIds.length; i += 100) {
     const batch = gameIds.slice(i, i + 100);
     const pairs: QueryPairs = batch.map((id) => ["game_id", id]);
     pairs.push(["first", "100"]);
     const page = await helixFetchPairs<HelixPage<HelixStream>>("streams", pairs);
-    streams.push(...page.data);
+    const partial = Boolean(page.pagination?.cursor);
+    for (const stream of page.data) {
+      const current = (viewers[stream.game_id] ??= { count: 0, partial });
+      current.count += stream.viewer_count;
+    }
   }
-  return streams;
+  return viewers;
 }
 
 export async function getTopGames(
   cursor?: string,
 ): Promise<HelixPage<HelixGame>> {
-  const page = await helixFetch<HelixPage<HelixGame>>("games/top", {
+  return helixFetch<HelixPage<HelixGame>>("games/top", {
     first: 25,
     after: cursor,
   });
-  const ids = page.data.flatMap((game) => (game.id ? [game.id] : []));
-  if (!ids.length) return page;
-  const streams = await getStreamsByGameIds(ids);
-  const viewers = new Map<string, number>();
-  for (const stream of streams) {
-    viewers.set(stream.game_id, (viewers.get(stream.game_id) ?? 0) + stream.viewer_count);
-  }
-  return {
-    ...page,
-    data: page.data.map((game) => ({
-      ...game,
-      viewer_count: viewers.get(game.id) ?? 0,
-    })),
-  };
 }
 
 export async function getStreamsByGame(

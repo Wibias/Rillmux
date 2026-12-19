@@ -1,4 +1,5 @@
 import type { MultistreamPageModel } from "./model";
+import { BrowseError } from "../../components/BrowseError";
 import {
   ChevronRightIcon,
   SearchIcon,
@@ -45,9 +46,10 @@ function FollowedLiveSection({
   | "addChannel"
 >) {
   if (!followedLive.streams.length) {
+    if (followedLive.failed) return null;
     return (
       <p className="muted">
-        {followedLive.query.isLoading
+        {!followedLive.complete
           ? t("common:loading")
           : t("multistream:followedEmpty")}
       </p>
@@ -112,11 +114,18 @@ function FollowedLiveSection({
 }
 
 function FollowedDiscovery(props: MultistreamPageModel) {
-  const { t } = props;
+  const { t, followedLive } = props;
   return (
     <>
       <p className="muted">{t("multistream:searchMinChars")}</p>
       <div className="ms-divider">{t("multistream:followedLiveTitle")}</div>
+      {followedLive.failed ? (
+        <BrowseError
+          message={t(followedLive.partial ? "routes:followedPartial" : "routes:followedError")}
+          busy={followedLive.query.isFetching}
+          onRetry={followedLive.retry}
+        />
+      ) : null}
       <FollowedLiveSection {...props} />
     </>
   );
@@ -132,7 +141,7 @@ function SearchResults({
   MultistreamPageModel,
   "t" | "followedResults" | "otherResults" | "search" | "renderResult"
 >) {
-  const showEmpty = !search.isFetching && !followedResults.length;
+  const showEmpty = search.isSuccess && !followedResults.length;
   return (
     <>
       {followedResults.length ? (
@@ -142,17 +151,18 @@ function SearchResults({
         </>
       ) : null}
       <div className="ms-divider">{t("multistream:allSection")}</div>
+      {search.isError ? (
+        <BrowseError
+          message={t("routes:searchChannelsError")}
+          busy={search.isFetching}
+          onRetry={() => void search.refetch()}
+        />
+      ) : null}
       {otherResults.length ? (
         <ul className="ms-results">{otherResults.map(renderResult)}</ul>
-      ) : (
-        <p className="muted">
-          {search.isFetching
-            ? t("common:loading")
-            : showEmpty
-              ? t("routes:searchEmpty")
-              : ""}
-        </p>
-      )}
+      ) : search.isFetching || showEmpty ? (
+        <p className="muted">{search.isFetching ? t("common:loading") : t("routes:searchEmpty")}</p>
+      ) : null}
     </>
   );
 }

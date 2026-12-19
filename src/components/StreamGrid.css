@@ -84,8 +84,13 @@ html[data-theme="light"] .stream-card__thumb-btn:focus-visible {
   grid-template-columns: 1.75rem minmax(0, 1fr);
   align-items: start;
   gap: 0.55rem;
-  padding: 0.55rem 0.1rem 0;
+  padding: 0.55rem 0.25rem 0 0.1rem;
   min-width: 0;
+}
+
+/* Preserve a 40px target even at the clipped right edge of the last column. */
+.stream-card__row .stream-menu__trigger::before {
+  left: -0.3rem;
 }
 
 .stream-card__avatar {
@@ -145,6 +150,14 @@ html[data-theme="light"] .stream-card__thumb-btn:focus-visible {
 
 .stream-card__name:hover {
   color: var(--accent-light);
+}
+
+.stream-card__name > span,
+.stream-list__name > span,
+.followed-pins__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stream-card__title {

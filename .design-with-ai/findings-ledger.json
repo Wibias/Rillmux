@@ -416,6 +416,602 @@
       "disposition": "RESOLVED",
       "reason": "Keep the setting name in the row and label the button with the action it performs: Open setup wizard.",
       "evidenceRef": "C:/tmp/rillmux-design-evidence-20261123/settings-final.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-021",
+      "route": "/",
+      "kind": "WORKFLOW",
+      "priority": "HIGH",
+      "symptom": "On a 126-channel cold start, observers issue duplicate next-page requests. Failure leads to continual automatic retries. Repeated items inflate the count.",
+      "acceptance": "Each distinct cursor is fetched once on success. A failed next page stops after the normal retry, keeps prior cards usable, and allows manual retry. Repeated rows count once.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/pageFail-log.json, browse-log.json, overlap.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-022",
+      "route": "shell",
+      "kind": "WORKFLOW",
+      "priority": "HIGH",
+      "symptom": "Loading the first followed pages triggers notifications for channels already live. An unknown live count appears as zero.",
+      "acceptance": "No notifications for the initial list, partial pages or an incomplete refresh. Subsequent new channels still notify with mute and permission checks. Hide an unknown count and distinguish partial data.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/browse-log.json, firstFail.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-023",
+      "route": "/",
+      "kind": "WORKFLOW",
+      "priority": "HIGH",
+      "symptom": "The Followed search is blank on zero matches, even when mature content is hidden. Ctrl+K switches routes and Escape leaves the popup or query intact.",
+      "acceptance": "An accurate local shortcut, visible filter state, scoped clear and Escape allow recovery without changing the saved mature setting. Valid searches and the configured global shortcut still work.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/nomatch.png, mature.png, ctrlK.png, filter.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-024",
+      "route": "/",
+      "kind": "DETAIL",
+      "priority": "HIGH",
+      "symptom": "Some list rows are clipped at intermediate heights. Clicking a title does nothing. Expanding the last row puts actions below the viewport without scrolling.",
+      "acceptance": "Entire collapsed rows fit. Text and keyboard open the same detail, the last detail is revealed and scrollable, and links, menu and watch actions remain separate.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/listMedium.png, detail.png, states-full.json"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-025",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "HIGH",
+      "symptom": "Pinned favourites beyond the height limit are unreachable by wheel. Long names cross column boundaries, saturated play actions compete, and the compact toolbar clips its placeholder.",
+      "acceptance": "Pinned items remain accessible including the last one in either view. Names truncate within their cells, neutral actions match other rows, and toolbar actions fit from the supported minimum size.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/pinList.png, lightPins.png, manyPins.png, compact.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-026",
+      "route": "/streams",
+      "kind": "WORKFLOW",
+      "priority": "HIGH",
+      "symptom": "Profile lookups repeatedly include all previous pages, the prefetch ignores the selected languages, and a visible pagination error continually refetches.",
+      "acceptance": "With six distinct pages of 25, each fresh profile is requested once and the prefetch is reused for matching languages. Failure retains results with explicit retry and no automatic retry loop.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/browse-log.json, streamFail-log.json"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-027",
+      "route": "/streams",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "Empty top streams leave the content area blank, even with language filters.",
+      "acceptance": "A successful empty query has a contextual explanation. Errors and logged-out states are distinct and never expose stale cards or pagination.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/emptyTop.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-028",
+      "route": "/games",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "Category lookup errors from a rejected string produce no visible error. The same load-more sentinel re-arms on failure.",
+      "acceptance": "Initial failure shows recoverable feedback. Subsequent page failures preserve the loaded categories, stop automatic requests and permit retry.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/gamesFail.png, gamesFail-log.json"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-029",
+      "route": "/games/33",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "Category streams report that no followed channels are live even though this is an independent category query.",
+      "acceptance": "Empty, error and logged-out outcomes have correct scope, available recovery and no false Followed claims. Preserve category navigation.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/category.png, categoryLive.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-030",
+      "route": "/search",
+      "kind": "WORKFLOW",
+      "priority": "HIGH",
+      "symptom": "When one search request fails, its panel is blank or says No results. Resubmitting the same query leaves the failure stuck.",
+      "acceptance": "Each search panel distinguishes failure, loading, genuine empty and success. Retry can recover a failed request while preserving other results. Clearing a query returns to the idle state.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/searchError.png, searchChannelFail.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-031",
+      "route": "/multistream",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "Multistream maps failed live or channel requests to false empty messages.",
+      "acceptance": "Failed discovery queries state the relevant problem, offer retry and retain existing results while the user can still search or clear.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/multiFail.png, multiSearchFail.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-032",
+      "route": "shell",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "Escape dismisses the shared stream menu without returning focus. Identical watch/menu labels do not identify their row.",
+      "acceptance": "Escape restores the appropriate trigger, arrow navigation works in the menu, and keyboard actions identify their channel across the shared list and grid.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/menu.png, states-full.json"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-033",
+      "route": "/",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "An initial request error says no followed channels are live and a string rejection is invisible.",
+      "acceptance": "Initial failure, a valid empty result and pending login are distinct. Refresh or retry restores the actual matching list.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/firstFail.png, empty.png"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-034",
+      "route": "/team/studio",
+      "kind": "OTHER",
+      "priority": "LOW",
+      "symptom": "The shared menu and card are also used by live team members.",
+      "acceptance": "Keep the channel link, menu and separate team member actions working in team context.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/team.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-001",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep neutral row actions. Reserve filled purple for selection and the primary detail action.",
+      "evidenceRef": "final/light-list-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-002",
+      "disposition": "RESOLVED",
+      "reason": "Use the theme muted text colour for search hints in both modes. Keep list metadata and category counts readable.",
+      "evidenceRef": "final/accessibility.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-003",
+      "disposition": "RESOLVED",
+      "reason": "Expand the last column hit area within the existing gap. The right edge remains reachable without covering the name.",
+      "evidenceRef": "final/accessibility.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-006",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the avatar fallback, links and both lines below the name. The last row fits at 1024 and 1280.",
+      "evidenceRef": "final/resize-matrix.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-007",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain the neutral magnifier with a single primary form action in the idle state.",
+      "evidenceRef": "final/searchError-idle.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-008",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the compact multistream controls and the existing search and add workflow. Place errors beside the failed results.",
+      "evidenceRef": "final/multi.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-009",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain media-first top stream cards and both lines. Later pages keep earlier profiles.",
+      "evidenceRef": "final/top.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-010",
+      "disposition": "RESOLVED",
+      "reason": "Keep viewer counts independent and request each category only in its first batch, even when rankings overlap. Show a plus for samples and no invented zero for a missing category.",
+      "evidenceRef": "final-gameCounts.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-013",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain theme tokens for selection, search focus, play hover and thumbnail feedback.",
+      "evidenceRef": "final/accessibility.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-014",
+      "disposition": "RESOLVED",
+      "reason": "Keep the single neutral playback cue and visible live badge. Use a smaller cue on compact favourites.",
+      "evidenceRef": "final/dark-grid-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-015",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the 4.6rem preview and uncluttered column layout. Use the same quiet play treatment for pinned list rows.",
+      "evidenceRef": "final/light-list-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-016",
+      "disposition": "RESOLVED",
+      "reason": "Preserve theme-aware scrollbars. Wheel scrolling reveals the last pin and the count and scroll hint identify overflow.",
+      "evidenceRef": "final-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-017",
+      "disposition": "RESOLVED",
+      "reason": "Give keyboard focus the same neutral surface change as pointer hover and inset the full row outline.",
+      "evidenceRef": "final/light-list-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-021",
+      "disposition": "RESOLVED",
+      "reason": "Share automatic page fetches, stop exhausted or cyclical pagination and keep entries unique. Retry the failed page without replacing earlier results.",
+      "evidenceRef": "final-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-022",
+      "disposition": "RESOLVED",
+      "reason": "Prime notifications from a complete snapshot only. Hide an unknown count and label partial counts explicitly.",
+      "evidenceRef": "final-notifications.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-023",
+      "disposition": "RESOLVED",
+      "reason": "Use Ctrl+F locally when available. Search across fields, preserve the mature preference and make filter recovery explicit.",
+      "evidenceRef": "final-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-024",
+      "disposition": "RESOLVED",
+      "reason": "Fit whole list rows, make row text clickable and reveal expanded details in the scrollable list.",
+      "evidenceRef": "final-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-025",
+      "disposition": "RESOLVED",
+      "reason": "Fit whole pinned rows, make excess favourites scrollable, truncate names within their cells and show an overflow hint. Keep the compact toolbar readable.",
+      "evidenceRef": "final/resize-matrix.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-026",
+      "disposition": "RESOLVED",
+      "reason": "Reuse language-aware top results and stable profile batches. Stop automatic load-more while failed.",
+      "evidenceRef": "final/bench.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-027",
+      "disposition": "RESOLVED",
+      "reason": "Show an empty result specific to the selected languages. Hide results when signed out.",
+      "evidenceRef": "final-additional.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-028",
+      "disposition": "RESOLVED",
+      "reason": "Keep category retrieval separate from optional statistics. Failed pages keep earlier cards and offer retry.",
+      "evidenceRef": "final-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-029",
+      "disposition": "RESOLVED",
+      "reason": "Use category-specific feedback, language-aware empty copy and an independent refresh action.",
+      "evidenceRef": "final-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-030",
+      "disposition": "RESOLVED",
+      "reason": "Keep successful results visible. Recover either failed search by retry or same-query submit. Restore the idle state on clearing.",
+      "evidenceRef": "final-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-031",
+      "disposition": "RESOLVED",
+      "reason": "Distinguish a failed multistream search or discovery request from a successful empty result.",
+      "evidenceRef": "final-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-032",
+      "disposition": "RESOLVED",
+      "reason": "Name actions by channel. Support arrow keys, Home, End, Escape, Tab, and outside dismissal. Restore focus to the originating trigger.",
+      "evidenceRef": "final-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-033",
+      "disposition": "RESOLVED",
+      "reason": "Present a retry for an initial failure. An empty list requires a completed successful load.",
+      "evidenceRef": "final-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "83413276-4768-47b0-aa63-406c95d01e87",
+      "id": "RMX-DESIGN-034",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain separate member actions and channel links. The shared menu supports keyboard dismissal here too.",
+      "evidenceRef": "final-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-001",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep neutral row actions. Reserve filled purple for selection and the primary detail action.",
+      "evidenceRef": "release0528/light-list-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-002",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Use the theme muted text colour for search hints in both modes. Keep list metadata and category counts readable.",
+      "evidenceRef": "release0528/accessibility.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-003",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Expand the last column hit area within the existing gap. The right edge remains reachable without covering the name.",
+      "evidenceRef": "release0528/accessibility.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-006",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the avatar fallback, links and both lines below the name. The last row fits at 1024 and 1280.",
+      "evidenceRef": "release0528/resize-matrix.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-007",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain the neutral magnifier with a single primary form action in the idle state.",
+      "evidenceRef": "release0528/searchError-idle.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-008",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the compact multistream controls and the existing search and add workflow. Place errors beside the failed results.",
+      "evidenceRef": "release0528/multi.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-009",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain media-first top stream cards and both lines. Later pages keep earlier profiles.",
+      "evidenceRef": "release0528/top.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-010",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep viewer counts independent and request each category only in its first batch, even when rankings overlap. Show a plus for samples and no invented zero for a missing category.",
+      "evidenceRef": "release0528-gameCounts.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-012",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "The four labelled connection cards retain aligned headings and individual status lines below the single About heading.",
+      "evidenceRef": "release0528/about.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-013",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain theme tokens for selection, search focus, play hover and thumbnail feedback.",
+      "evidenceRef": "release0528/accessibility.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-014",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the single neutral playback cue and visible live badge. Use a smaller cue on compact favourites.",
+      "evidenceRef": "release0528/dark-grid-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-015",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep the 4.6rem preview and uncluttered column layout. Use the same quiet play treatment for pinned list rows.",
+      "evidenceRef": "release0528/light-list-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-016",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Preserve theme-aware scrollbars. Wheel scrolling reveals the last pin and the count and scroll hint identify overflow.",
+      "evidenceRef": "release0528-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-017",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Give keyboard focus the same neutral surface change as pointer hover and inset the full row outline.",
+      "evidenceRef": "release0528/light-list-focus.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-018",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "The Manage connections sign-in button stays compact and left aligned at the supported minimum size.",
+      "evidenceRef": "release0528/about-1024.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-019",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Version 0.5.28, View changelog and Check for updates remain on a single aligned bar at all three tested desktop sizes.",
+      "evidenceRef": "release0528/release-render.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-021",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Share automatic page fetches, stop exhausted or cyclical pagination and keep entries unique. Retry the failed page without replacing earlier results.",
+      "evidenceRef": "release0528-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-022",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Prime notifications from a complete snapshot only. Hide an unknown count and label partial counts explicitly.",
+      "evidenceRef": "release0528-notifications.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-023",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Use Ctrl+F locally when available. Search across fields, preserve the mature preference and make filter recovery explicit.",
+      "evidenceRef": "release0528-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-024",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Fit whole list rows, make row text clickable and reveal expanded details in the scrollable list.",
+      "evidenceRef": "release0528-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-025",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Fit whole pinned rows, make excess favourites scrollable, truncate names within their cells and show an overflow hint. Keep the compact toolbar readable.",
+      "evidenceRef": "release0528/resize-matrix.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-026",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Reuse language-aware top results and stable profile batches. Stop automatic load-more while failed.",
+      "evidenceRef": "release0528/bench.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-027",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Show an empty result specific to the selected languages. Hide results when signed out.",
+      "evidenceRef": "release0528-additional.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-028",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep category retrieval separate from optional statistics. Failed pages keep earlier cards and offer retry.",
+      "evidenceRef": "release0528-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-029",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Use category-specific feedback, language-aware empty copy and an independent refresh action.",
+      "evidenceRef": "release0528-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-030",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Keep successful results visible. Recover either failed search by retry or same-query submit. Restore the idle state on clearing.",
+      "evidenceRef": "release0528-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-031",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Distinguish a failed multistream search or discovery request from a successful empty result.",
+      "evidenceRef": "release0528-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-032",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Name actions by channel. Support arrow keys, Home, End, Escape, Tab, and outside dismissal. Restore focus to the originating trigger.",
+      "evidenceRef": "release0528-controls.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-033",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Present a retry for an initial failure. An empty list requires a completed successful load.",
+      "evidenceRef": "release0528-recovery.log"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "3a3c426e-d651-40e5-a950-6e72b2bf0192",
+      "id": "RMX-DESIGN-034",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Retain separate member actions and channel links. The shared menu supports keyboard dismissal here too.",
+      "evidenceRef": "release0528-controls.log"
     }
   ]
 }

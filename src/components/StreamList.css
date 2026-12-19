@@ -51,11 +51,11 @@
 
 .stream-list__main {
   position: relative;
-  padding: 0.55rem 0.75rem;
+  padding: 0.4rem 0.75rem;
   appearance: none;
   width: auto;
   max-width: none;
-  min-height: 0;
+  min-height: 55px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -82,17 +82,25 @@
   background: transparent;
 }
 
+.stream-list__expand:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: -2px;
+}
+
 .stream-list__main > :not(.stream-list__expand) {
   position: relative;
   z-index: 1;
+  pointer-events: none;
 }
 
-.stream-list__name,
-.stream-list__actions {
+.stream-list__main .stream-list__name,
+.stream-list__main > .stream-list__actions {
   z-index: 2;
+  pointer-events: auto;
 }
 
 .stream-list__main:hover,
+.stream-list__main:focus-within,
 .stream-list__row.is-expanded .stream-list__main {
   background: var(--nav-hover);
 }
@@ -213,9 +221,16 @@
 
 .stream-list__detail-copy {
   min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+}
+
+.stream-list__detail-copy .stream-card__name {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  max-width: 100%;
 }
 
 .stream-list__detail-title {

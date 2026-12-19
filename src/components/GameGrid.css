@@ -55,6 +55,7 @@
 }
 
 .game-card__viewers {
+  min-height: 1lh;
   font-size: 0.7rem;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }

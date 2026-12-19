@@ -1,12 +1,25 @@
 import { Link } from "react-router";
-import { gameBoxArt, type HelixGame } from "../lib/twitch/helix";
+import { useTranslation } from "react-i18next";
+import { gameBoxArt, type GameViewerCount, type HelixGame } from "../lib/twitch/helix";
 import "./GameGrid.css";
 
 interface GameGridProps {
   games: HelixGame[];
+  viewers?: Record<string, GameViewerCount>;
 }
 
-export function GameGrid({ games }: GameGridProps) {
+function ViewerCount({ value }: { value?: GameViewerCount }) {
+  const { t } = useTranslation("routes");
+  return (
+    <span className="game-card__viewers" title={value?.partial ? t("gamesPartialHint") : undefined}>
+      {value ? t(value.partial ? "gamesPartialViewers" : "gamesViewers", {
+        viewers: value.count.toLocaleString(),
+      }) : null}
+    </span>
+  );
+}
+
+export function GameGrid({ games, viewers }: GameGridProps) {
   return (
     <div className="game-grid">
       {games.map((game) => (
@@ -25,9 +38,7 @@ export function GameGrid({ games }: GameGridProps) {
             />
           </span>
           <span className="game-card__name">{game.name}</span>
-          {typeof game.viewer_count === "number" ? (
-            <span className="game-card__viewers">{game.viewer_count.toLocaleString()} viewers</span>
-          ) : null}
+          {viewers ? <ViewerCount value={viewers[game.id]} /> : null}
         </Link>
       ))}
     </div>

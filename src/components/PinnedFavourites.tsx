@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { streamThumbnail, type HelixStream, type HelixUser, isTwitchPartner } from "../lib/twitch/helix";
@@ -24,14 +25,31 @@ export function PinnedFavourites({
   usersByLogin?: Record<string, HelixUser>;
 }) {
   const { t } = useTranslation(["routes", "common"]);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+
+  useEffect(() => {
+    const area = sectionRef.current?.querySelector(".followed-pins__grid, .followed-pins__list");
+    if (!area) return;
+    const observer = new ResizeObserver(() => {
+      setScrollable(area.scrollHeight > area.clientHeight + 1);
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [streams.length, collapsed, view]);
+
   if (!streams.length) return null;
 
   return (
-    <section className="followed-pins">
+    <section className="followed-pins" ref={sectionRef}>
       <header className="followed-pins__head">
         <h2>
           <PinIcon />
           {t("pinnedFavourites")}
+          <span className="muted">{streams.length}</span>
+          {!collapsed && scrollable ? (
+            <span className="muted followed-pins__hint">{t("pinnedScroll")}</span>
+          ) : null}
         </h2>
         <button
           type="button"
@@ -44,7 +62,7 @@ export function PinnedFavourites({
         </button>
       </header>
       {collapsed ? null : view === "list" ? (
-        <ul className="followed-pins__list">
+        <ul className="followed-pins__list" aria-label={t("pinnedFavourites")}>
           {streams.map((stream) => {
             const partner = isTwitchPartner(
               usersByLogin[stream.user_login.toLowerCase()],
@@ -55,26 +73,26 @@ export function PinnedFavourites({
                   type="button"
                   className="followed-pins__thumb"
                   onClick={() => onWatch?.(stream)}
-                  aria-label={t("common:watch")}
+                  aria-label={t("streamWatch", { channel: stream.user_name })}
                 >
                   <img
                     src={streamThumbnail(stream.thumbnail_url, 128, 72)}
                     alt=""
                     loading="lazy"
                   />
-                  <span className="badge badge--live">{t("liveBadge")}</span>
                 </button>
                 <Link
                   className="followed-pins__name"
+                  title={stream.user_name}
                   to={`/channel/${stream.user_login}`}
                 >
-                  {stream.user_name}
+                  <span>{stream.user_name}</span>
                   {partner ? <VerifiedBadge /> : null}
                 </Link>
                 <span className="muted followed-pins__title" title={stream.title}>
                   {stream.title}
                 </span>
-                <span className="muted" title={stream.game_name}>
+                <span className="muted followed-pins__game" title={stream.game_name}>
                   {stream.game_name}
                 </span>
                 <span className="muted">
@@ -85,7 +103,7 @@ export function PinnedFavourites({
                   <button
                     type="button"
                     className="followed-pins__play"
-                    aria-label={t("common:watch")}
+                    aria-label={t("streamWatch", { channel: stream.user_name })}
                     onClick={() => onWatch?.(stream)}
                   >
                     <PlayIcon />
@@ -102,7 +120,7 @@ export function PinnedFavourites({
           })}
         </ul>
       ) : (
-        <div className="followed-pins__grid">
+        <div className="followed-pins__grid" role="group" aria-label={t("pinnedFavourites")}>
           {streams.map((stream) => {
             const partner = isTwitchPartner(
               usersByLogin[stream.user_login.toLowerCase()],
@@ -113,7 +131,7 @@ export function PinnedFavourites({
                   type="button"
                   className="followed-pins__thumb"
                   onClick={() => onWatch?.(stream)}
-                  aria-label={t("common:watch")}
+                  aria-label={t("streamWatch", { channel: stream.user_name })}
                 >
                   <img
                     src={streamThumbnail(stream.thumbnail_url, 160, 90)}
@@ -121,13 +139,17 @@ export function PinnedFavourites({
                     loading="lazy"
                   />
                   <span className="badge badge--live">{t("liveBadge")}</span>
+                  <span className="stream-card__play" aria-hidden>
+                    <PlayIcon />
+                  </span>
                 </button>
                 <div className="followed-pins__copy">
                   <Link
                     className="followed-pins__name"
+                    title={stream.user_name}
                     to={`/channel/${stream.user_login}`}
                   >
-                    {stream.user_name}
+                    <span>{stream.user_name}</span>
                     {partner ? <VerifiedBadge /> : null}
                   </Link>
                   <p className="muted" title={stream.title}>

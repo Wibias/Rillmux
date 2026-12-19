@@ -43,6 +43,7 @@ export function StreamActionsMenuPanel({
       ref={panelRef}
       className="stream-menu__panel stream-menu__panel--floating"
       role="menu"
+      aria-label={t("routes:streamMoreFor", { channel: stream.user_name })}
       style={
         position
           ? { top: `${position.top}px`, left: `${position.left}px` }

@@ -48,6 +48,28 @@ describe("filterFollowedStreams", () => {
       ),
     ).toEqual(["forsen"]);
   });
+
+  it("finds all words across the channel, category, title, language and tags", () => {
+    const match = stream({
+      user_login: "aurora",
+      user_name: "Northern Lights",
+      title: "Speedrun",
+      game_name: "Celeste",
+      tags: ["NoBackseating", "AnyPercent"],
+      language: "de",
+    });
+    const search = (query: string) =>
+      filterFollowedStreams([match, ...streams], { query, hideMature: false });
+    expect(search("  lights   SPEED  celeste German AnyPer ")).toEqual([match]);
+    expect(search("AURORA de")).toEqual([match]);
+    expect(search("Celeste slots")).toEqual([]);
+    expect(search("  ")).toEqual([match, ...streams]);
+  });
+
+  it("never reveals hidden streams even on a matching tag", () => {
+    const hidden = stream({ user_login: "a", tags: ["Ranked"], is_mature: true });
+    expect(filterFollowedStreams([hidden], { query: "Ranked", hideMature: true })).toEqual([]);
+  });
 });
 
 describe("sortFollowedStreams", () => {

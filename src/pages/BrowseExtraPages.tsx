@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { ChannelResults } from "../components/ChannelResults";
 import { GameGrid } from "../components/GameGrid";
-import { LoadMore } from "../components/LoadMore";
+import { BrowseError } from "../components/BrowseError";
+import { BrowseResults } from "../components/BrowseResults";
 import { LoadingGrid } from "../components/LoadingGrid";
 import { LanguageFilter } from "../components/LanguageFilter";
 import { PageRefreshButton } from "../components/PageRefreshButton";
@@ -21,7 +22,6 @@ import {
   getStreamsByGame,
   getStreamsByUserIds,
   getTeamByName,
-  getTopGames,
   getUsersByLogin,
   LIVE_STREAM_QUERY,
   searchCategories,
@@ -32,6 +32,7 @@ import {
   type HelixUser,
 } from "../lib/twitch/helix";
 import { languagesQueryKey } from "../lib/twitch/languages";
+import { nextCursor, topGamesQuery, uniquePageItems, useGameViewers } from "../lib/browse/browseQueries";
 import { toggleMutedFollowed } from "../lib/notifications/followedLive";
 import "../pages/SettingsPage.css";
 
@@ -47,18 +48,15 @@ function canQuery(loggedIn: boolean, value: string) {
 export function GamesPage() {
   const { t } = useTranslation(["routes", "common"]);
   const loggedIn = useLoggedIn();
-  const authLoading = useAuthStore((s) => s.loading);
-  const query = useInfiniteQuery({
-    queryKey: ["top-games"],
-    enabled: loggedIn,
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => getTopGames(pageParam),
-    getNextPageParam: (last) => last.pagination?.cursor,
-    staleTime: 60_000,
-  });
+  const query = useInfiniteQuery({ ...topGamesQuery, enabled: loggedIn });
+  const client = useQueryClient();
+  const games = uniquePageItems(query.data?.pages);
+  const viewers = useGameViewers(loggedIn ? query.data?.pages ?? [] : []);
 
-  const games = query.data?.pages.flatMap((p) => p.data) ?? [];
-  const refreshing = query.isFetching && !query.isFetchingNextPage;
+  function refreshCategories() {
+    void query.refetch();
+    void client.invalidateQueries({ queryKey: ["game-viewers"] });
+  }
 
   return (
     <section className="page">
@@ -68,31 +66,20 @@ export function GamesPage() {
         actions={
           loggedIn ? (
             <PageRefreshButton
-              refreshing={refreshing}
-              onRefresh={() => void query.refetch()}
+              refreshing={query.isRefetching}
+              disabled={query.isFetching}
+              onRefresh={refreshCategories}
             />
           ) : undefined
         }
       />
-      {!loggedIn && !authLoading ? (
-        <p className="muted">{t("routes:followedLoginRequired")}</p>
-      ) : null}
-      {(authLoading || query.isLoading) && !games.length ? (
-        <LoadingGrid count={8} />
-      ) : null}
-      {query.isError ? (
-        <p className="muted">{(query.error as Error).message}</p>
-      ) : null}
-      {games.length ? (
-        <>
-          <GameGrid games={games} />
-          <LoadMore
-            hasMore={Boolean(query.hasNextPage)}
-            isFetching={query.isFetchingNextPage}
-            onLoadMore={() => void query.fetchNextPage()}
-          />
-        </>
-      ) : null}
+      <BrowseResults
+        query={query}
+        errorMessage={t("routes:gamesError")}
+        emptyMessage={t("routes:gamesEmpty")}
+      >
+        {games.length ? <GameGrid games={games} viewers={viewers} /> : null}
+      </BrowseResults>
     </section>
   );
 }
@@ -106,19 +93,20 @@ export function GameStreamsPage() {
     (s) => s.settings.streaming.streamLanguages,
   );
   const langKey = languagesQueryKey(streamLanguages);
+  const hydrated = useSettingsStore((s) => s.hydrated);
+  const enabled = hydrated && canQuery(loggedIn, gameId);
 
   const query = useInfiniteQuery({
     queryKey: ["game-streams", gameId, langKey],
-    enabled: canQuery(loggedIn, gameId),
+    enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       getStreamsByGame(gameId, pageParam, streamLanguages),
-    getNextPageParam: (last) => last.pagination?.cursor,
+    getNextPageParam: nextCursor,
     ...LIVE_STREAM_QUERY,
   });
 
-  const streams = query.data?.pages.flatMap((p) => p.data) ?? [];
-  const refreshing = query.isFetching && !query.isFetchingNextPage;
+  const streams = uniquePageItems(query.data?.pages);
 
   return (
     <section className="page">
@@ -128,41 +116,33 @@ export function GameStreamsPage() {
       <PageSubbar
         title={t("routes:gameStreamsTitle")}
         actions={
-          loggedIn && gameId ? (
+          enabled ? (
             <>
               <LanguageFilter />
               <PageRefreshButton
-                refreshing={refreshing}
+                refreshing={query.isRefetching}
+                disabled={query.isFetching}
                 onRefresh={() => void query.refetch()}
               />
             </>
           ) : undefined
         }
       />
-      {query.isLoading ? <LoadingGrid /> : null}
-      {streams.length ? (
-        <>
+      <BrowseResults
+        query={query}
+        errorMessage={t("routes:streamsError")}
+        emptyMessage={t(streamLanguages.length ? "routes:streamsLanguageEmpty" : "routes:gameStreamsEmpty")}
+      >
+        {streams.length ? (
           <StreamGrid
             streams={streams}
-            onWatch={(stream) => {
-              void watchStream(stream);
-            }}
+            onWatch={(stream) => void watchStream(stream)}
           />
-          <LoadMore
-            hasMore={Boolean(query.hasNextPage)}
-            isFetching={query.isFetchingNextPage}
-            onLoadMore={() => void query.fetchNextPage()}
-          />
-        </>
-      ) : !query.isLoading ? (
-        <p className="muted">{t("routes:followedEmpty")}</p>
-      ) : null}
+        ) : null}
+      </BrowseResults>
     </section>
   );
 }
-
-type SearchChannelData = Awaited<ReturnType<typeof searchChannels>>["data"];
-type SearchCategoryData = Awaited<ReturnType<typeof searchCategories>>["data"];
 
 function SearchForm({
   q,
@@ -217,46 +197,34 @@ function SearchIdleState() {
   );
 }
 
-function SearchResultsPanels({
-  channels,
-  categories,
-  channelsError,
-  busy,
+function SearchPanel({
+  title,
+  query,
+  errorMessage,
+  children,
 }: {
-  channels?: SearchChannelData;
-  categories?: SearchCategoryData;
-  channelsError: string | null;
-  busy: boolean;
+  title: string;
+  query: UseQueryResult;
+  errorMessage: string;
+  children: React.ReactNode;
 }) {
   const { t } = useTranslation(["routes", "common"]);
   return (
-    <div className="search-layout">
-      <section className="search-panel">
-        <div className="search-panel__head">
-          <h2>{t("routes:searchChannels")}</h2>
-          {busy ? <span className="muted">{t("common:loading")}</span> : null}
-        </div>
-        {channelsError ? <p className="muted">{channelsError}</p> : null}
-        {channels ? (
-          <ChannelResults channels={channels} />
-        ) : busy ? (
-          <LoadingGrid count={4} />
-        ) : null}
-      </section>
-
-      <section className="search-panel">
-        <div className="search-panel__head">
-          <h2>{t("routes:searchCategories")}</h2>
-        </div>
-        {categories?.length ? (
-          <GameGrid games={categories} />
-        ) : busy ? (
-          <LoadingGrid count={6} />
-        ) : (
-          <p className="muted">{t("routes:searchEmpty")}</p>
-        )}
-      </section>
-    </div>
+    <section className="search-panel" aria-busy={query.isFetching}>
+      <div className="search-panel__head">
+        <h2>{title}</h2>
+        {query.isFetching ? <span className="muted">{t("common:loading")}</span> : null}
+      </div>
+      {query.isError ? (
+        <BrowseError
+          message={errorMessage}
+          busy={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      ) : null}
+      {query.isLoading ? <LoadingGrid count={4} /> : children}
+      {!children && query.isSuccess ? <p className="muted">{t("routes:searchEmpty")}</p> : null}
+    </section>
   );
 }
 
@@ -276,26 +244,38 @@ export function SearchPage() {
     enabled: loggedIn && submitted.length > 0,
     queryFn: () => searchCategories(submitted),
   });
-  const busy = channels.isFetching || categories.isFetching;
+  function submit() {
+    if (submitted !== q.trim()) {
+      setSubmitted(q.trim());
+      return;
+    }
+    if (channels.isError && !channels.isFetching) void channels.refetch();
+    if (categories.isError && !categories.isFetching) void categories.refetch();
+  }
 
   return (
     <section className="page">
       <PageSubbar title={t("searchTitle")} lede={t("searchLede")} />
       <SearchForm
         q={q}
-        setQ={setQ}
+        setQ={(value) => {
+          setQ(value);
+          if (!value.trim()) setSubmitted("");
+        }}
         loggedIn={loggedIn}
-        onSubmit={() => setSubmitted(q.trim())}
+        onSubmit={submit}
       />
-      {!loggedIn ? <p className="muted">{t("followedLoginRequired")}</p> : null}
+      {!loggedIn ? <p className="muted">{t("browseLoginRequired")}</p> : null}
       {!submitted && loggedIn ? <SearchIdleState /> : null}
-      {submitted ? (
-        <SearchResultsPanels
-          channels={channels.data?.data}
-          categories={categories.data?.data}
-          channelsError={channels.isError ? (channels.error as Error).message : null}
-          busy={busy}
-        />
+      {submitted && loggedIn ? (
+        <div className="search-layout">
+          <SearchPanel title={t("searchChannels")} query={channels} errorMessage={t("searchChannelsError")}>
+            {channels.data?.data.length ? <ChannelResults channels={channels.data.data} /> : null}
+          </SearchPanel>
+          <SearchPanel title={t("searchCategories")} query={categories} errorMessage={t("searchCategoriesError")}>
+            {categories.data?.data.length ? <GameGrid games={categories.data.data} /> : null}
+          </SearchPanel>
+        </div>
       ) : null}
     </section>
   );

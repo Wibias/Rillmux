@@ -6,6 +6,22 @@ import { StreamActionsMenuPanel } from "./StreamActionsMenuPanel";
 import { useStreamMenuPosition } from "./useStreamMenuPosition";
 import "./StreamActionsMenu.css";
 
+function moveMenuFocus(panel: HTMLElement, event: KeyboardEvent) {
+  const items = Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  if (!items.length) return;
+  const index = items.findIndex((item) => item === event.target);
+  const positions: Record<string, number> = {
+    ArrowDown: (index + 1) % items.length,
+    ArrowUp: (index - 1 + items.length) % items.length,
+    Home: 0,
+    End: items.length - 1,
+  };
+  const next = positions[event.key];
+  if (typeof next !== "number") return;
+  event.preventDefault();
+  items[next]?.focus();
+}
+
 export function StreamActionsMenu({
   stream,
   pinned = false,
@@ -22,12 +38,13 @@ export function StreamActionsMenu({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const focusLast = useRef(false);
   const menuId = `${useId()}-stream-menu`;
   const position = useStreamMenuPosition(open, triggerRef, panelRef);
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (event: PointerEvent) => {
+    const onOutside = (event: Event) => {
       const target = event.target as Node;
       if (
         !rootRef.current?.contains(target) &&
@@ -37,27 +54,32 @@ export function StreamActionsMenu({
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (event.key === "Escape" || event.key === "Tab") {
+        if (event.key === "Escape") event.preventDefault();
+        triggerRef.current?.focus();
+        setOpen(false);
+      } else if (panel.contains(event.target as Node)) {
+        moveMenuFocus(panel, event);
+      }
     };
-    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
+  const positioned = Boolean(position);
   useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      panelRef.current
-        ?.querySelector<HTMLElement>('[role="menuitem"]')
-        ?.focus();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
+    if (!open || !positioned) return;
+    const items = panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    if (items?.length) items[focusLast.current ? items.length - 1 : 0]?.focus();
+  }, [open, positioned]);
 
   return (
     <div className="stream-menu" ref={rootRef}>
@@ -67,10 +89,17 @@ export function StreamActionsMenu({
         className="stream-menu__trigger"
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-controls={menuId}
-        aria-label={t("routes:streamMore")}
+        aria-controls={open ? menuId : undefined}
+        aria-label={t("routes:streamMoreFor", { channel: stream.user_name })}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          focusLast.current = event.key === "ArrowUp";
+          setOpen(true);
+        }}
         onClick={(event) => {
           event.stopPropagation();
+          focusLast.current = false;
           setOpen((value) => !value);
         }}
       >
@@ -86,7 +115,10 @@ export function StreamActionsMenu({
               pinned={pinned}
               onWatch={onWatch}
               onTogglePin={onTogglePin}
-              onClose={() => setOpen(false)}
+              onClose={() => {
+                triggerRef.current?.focus();
+                setOpen(false);
+              }}
             />,
             document.body,
           )

@@ -55,4 +55,10 @@ describe("followed live query sharing", () => {
     ]);
     expect(newlyLiveFollowedLogins(previous, next)).toEqual(["xqc"]);
   });
+
+  it("distinguishes a first snapshot from a previous list with nobody live", () => {
+    const next = new Set(["already-live"]);
+    expect(newlyLiveFollowedLogins(null, next)).toEqual([]);
+    expect(newlyLiveFollowedLogins(new Set(), next)).toEqual(["already-live"]);
+  });
 });

@@ -72,7 +72,6 @@ function BrowsePagination({ query }: Pick<BrowseResultsProps, "query">) {
   );
 }
 
-/** IntersectionObserver sentinel + fallback button for cursor pagination. */
 function LoadMore({ query }: { query: UseInfiniteQueryResult }) {
   const { t } = useTranslation("common");
   const ref = useRef<HTMLDivElement>(null);

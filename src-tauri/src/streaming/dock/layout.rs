@@ -18,6 +18,7 @@ fn sync_layout_chat_fraction(chat_fraction: Option<f64>) {
 /// Re-tile mpv windows for active channels; optionally leave the right strip for chat.
 pub fn layout_watching(
     channels: &[String],
+    chat_channels: Option<&[String]>,
     reserve_chat: bool,
     layout: Option<&str>,
     linked_dock: Option<bool>,
@@ -25,7 +26,11 @@ pub fn layout_watching(
     main_side: Option<&str>,
 ) -> Result<(), StreamError> {
     if layout == Some("independent") {
-        return layout_independent_streams(channels, chat_fraction);
+        return layout_independent_streams(
+            channels,
+            chat_channels.unwrap_or(channels),
+            chat_fraction,
+        );
     }
     crate::dock::clear_independent_placements();
     let cleaned: Vec<String> = channels
@@ -99,6 +104,7 @@ static DOCK_GROUP_MINIMIZED: AtomicBool = AtomicBool::new(false);
 
 fn layout_independent_streams(
     channels: &[String],
+    chat_channels: &[String],
     chat_fraction: Option<f64>,
 ) -> Result<(), StreamError> {
     let cleaned: Vec<String> = channels
@@ -111,7 +117,7 @@ fn layout_independent_streams(
         crate::dock::clear_session();
         return Ok(());
     }
-    crate::dock::sync_independent_session(&cleaned);
+    crate::dock::sync_independent_session(&cleaned, Some(chat_channels));
     #[cfg(windows)]
     {
         let cleaned = cleaned.clone();

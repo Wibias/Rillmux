@@ -226,20 +226,42 @@ mod leftover_grip_tests {
     fn existing_independent_monitor_is_kept_when_another_stream_opens() {
         let previous = vec![IndependentPlacement {
             channel: "beta".into(),
+            with_chat: true,
             monitor: 1,
             same_monitor_offset: 0,
         }];
         let next = next_independent_placements(&previous, &["beta".into(), "alpha".into()], 2);
         assert_eq!(next[0].channel, "beta");
         assert_eq!(next[0].monitor, 1);
+        assert!(next[0].with_chat);
+        assert!(!next[1].with_chat);
         assert_eq!(next[1].channel, "alpha");
         assert_eq!(next[1].monitor, 0);
     }
 
     #[test]
+    fn video_only_switch_stays_inside_the_player_on_either_monitor() {
+        for left in [-1920, 0] {
+            let video = Rect {
+                left,
+                top: -50,
+                right: left + 1920,
+                bottom: 1030,
+            };
+            let (full, chat) = independent_split(video, 0.18, false);
+            assert_eq!(full.width(), video.width());
+            assert!(chat.is_none());
+            let handle = monitor_switch_rect(full, chat, None);
+            assert_eq!(handle.width(), MONITOR_SWITCH_WIDTH);
+            assert!(handle.right <= video.right);
+            assert!(handle.top >= video.top + TITLE_BAR_HEIGHT_CSS);
+        }
+    }
+
+    #[test]
     fn empty_session_destroys_leftover_grips() {
         let source = include_str!("grip_sync.rs");
-        assert!(source.contains("if !cfg.linked || cfg.channels.is_empty()"));
+        assert!(source.contains("if cfg.channels.is_empty() || (!cfg.linked && cfg.reserve_chat)"));
         assert!(source.contains("destroy_grip(g.chat)"));
         assert!(source.contains("destroy_grip(g.mover)"));
         assert!(source.contains("for h in g.identifies.drain(..)"));

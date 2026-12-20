@@ -44,6 +44,9 @@ it.each(["independent", "multistream"] as const)(
       expect(invoke).toHaveBeenCalledWith("layout_watching",
         expect.objectContaining({ channels, reserveChat: true }));
     } else {
+      expect(invoke).toHaveBeenCalledWith("layout_watching", expect.objectContaining({
+        channels, chatChannels: ["chat"], layout: "independent",
+      }));
       expect(invoke).toHaveBeenCalledWith("open_independent_chatterino_chat", { channel: "chat" });
       expect(invoke).not.toHaveBeenCalledWith("open_independent_chatterino_chat", { channel: "video" });
     }
@@ -57,7 +60,8 @@ it.each(["independent", "multistream"] as const)(
     }
     await vi.advanceTimersByTimeAsync(110);
     expect(invoke).toHaveBeenLastCalledWith("layout_watching", expect.objectContaining({
-      channels: mode === "multistream" ? ["video"] : [],
+      channels: mode === "multistream" ? ["video"] : channels,
+      ...(mode === "independent" ? { chatChannels: [], layout: "independent" } : {}),
       reserveChat: false,
     }));
     if (mode === "multistream") {

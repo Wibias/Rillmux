@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
 
+## [0.5.31] - 2026-12-20
+
+### Fixed
+
+- Streams without chat now keep the monitor switch in the upper-right corner of the video. In Independent mode, you can move each player separately, even when only some streams have chat open.
+
 ## [0.5.30] - 2026-12-20
 
 ### Added

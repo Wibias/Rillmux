@@ -561,11 +561,11 @@ fn place_independent_pairs() -> usize {
     let mut ready = 0usize;
     for (channel, video, chat) in crate::dock::independent_window_splits() {
         let player = find_player_window(&channel);
-        let chat_hwnd = independent_chat_hwnd(&channel);
+        let chat_hwnd = chat.and_then(|_| independent_chat_hwnd(&channel));
         if let Some(hwnd) = player {
             move_hwnd_to(hwnd, rect_from_dock(video), false);
         }
-        if let Some(hwnd) = chat_hwnd {
+        if let (Some(hwnd), Some(chat)) = (chat_hwnd, chat) {
             move_hwnd_to(hwnd, rect_from_dock(chat), true);
             if let Some(pid) = independent_chatterino_pids()
                 .lock()
@@ -575,7 +575,7 @@ fn place_independent_pairs() -> usize {
                 close_extra_chatterino_windows(pid, hwnd);
             }
         }
-        if player.is_some() && chat_hwnd.is_some() {
+        if player.is_some() && (chat.is_none() || chat_hwnd.is_some()) {
             ready += 1;
         }
     }

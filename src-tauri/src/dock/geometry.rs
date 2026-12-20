@@ -70,7 +70,7 @@ pub fn monitor_switch_rect(video: Rect, chat: Option<Rect>, caption: Option<Rect
     const W: i32 = MONITOR_SWITCH_WIDTH;
     const H: i32 = MONITOR_SWITCH_HEIGHT;
     const GAP: i32 = MONITOR_SWITCH_CAPTION_GAP;
-    let seam_x = chat.map(|c| c.left).unwrap_or(video.right);
+    let seam_x = chat.map(|c| c.left).unwrap_or(video.right - W / 2 - GAP);
     let title_bottom = caption
         .map(|cap| cap.bottom)
         .unwrap_or(video.top + TITLE_BAR_HEIGHT_CSS);

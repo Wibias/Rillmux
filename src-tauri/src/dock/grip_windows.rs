@@ -42,7 +42,6 @@ pub(crate) unsafe fn restack_grip_windows(
     const GWL_EXSTYLE: i32 = -20;
     const GW_HWNDPREV: u32 = 3;
     const SWP_NOACTIVATE: u32 = 0x0010;
-    const SWP_SHOWWINDOW: u32 = 0x0040;
     const SWP_NOMOVE: u32 = 0x0002;
     const SWP_NOSIZE: u32 = 0x0001;
 
@@ -95,7 +94,7 @@ pub(crate) unsafe fn restack_grip_windows(
             0,
             0,
             0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
     }
 }

@@ -24,6 +24,7 @@ pub fn remaining_dock_channels(previous: &[String], running: &[String]) -> Vec<S
 pub struct IndependentPlacement {
     pub channel: String,
     pub monitor: usize,
+    pub with_chat: bool,
     pub same_monitor_offset: usize,
 }
 
@@ -117,6 +118,7 @@ pub fn next_independent_placements(
             next.push(IndependentPlacement {
                 channel: key,
                 monitor: existing.monitor % monitors,
+                with_chat: existing.with_chat,
                 same_monitor_offset: existing.same_monitor_offset,
             });
             continue;
@@ -135,6 +137,7 @@ pub fn next_independent_placements(
         next.push(IndependentPlacement {
             channel: key,
             monitor,
+            with_chat: false,
             same_monitor_offset: cascade,
         });
     }
@@ -153,12 +156,19 @@ fn write_independent_dock(placements: &[IndependentPlacement]) {
     }
 }
 
-pub fn sync_independent_session(channels: &[String]) {
+pub fn sync_independent_session(channels: &[String], chat_channels: Option<&[String]>) {
     let previous = independent_placements()
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
-    let next = next_independent_placements(&previous, channels, monitor_count());
+    let mut next = next_independent_placements(&previous, channels, monitor_count());
+    if let Some(chats) = chat_channels {
+        for placement in &mut next {
+            placement.with_chat = chats
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(&placement.channel));
+        }
+    }
     if let Ok(mut g) = independent_placements().lock() {
         *g = next.clone();
     }
@@ -216,7 +226,15 @@ pub fn independent_seam_work(index: usize) -> Option<Rect> {
     ))
 }
 
-pub fn independent_window_splits() -> Vec<(String, Rect, Rect)> {
+fn independent_split(work: Rect, fraction: f64, with_chat: bool) -> (Rect, Option<Rect>) {
+    if !with_chat {
+        return (work, None);
+    }
+    let (video, chat) = split_work_for_chat(work, fraction);
+    (video, Some(chat))
+}
+
+pub fn independent_window_splits() -> Vec<(String, Rect, Option<Rect>)> {
     let fraction = chat_fraction();
     let monitors = monitor_work_rects();
     if monitors.is_empty() {
@@ -230,14 +248,14 @@ pub fn independent_window_splits() -> Vec<(String, Rect, Rect)> {
         .filter_map(|placement| {
             let monitor = monitors.get(placement.monitor % monitors.len()).copied()?;
             let work = independent_work_rect(monitor, placement.same_monitor_offset);
-            let (video, chat) = split_work_for_chat(work, fraction);
+            let (video, chat) = independent_split(work, fraction, placement.with_chat);
             Some((placement.channel.clone(), video, chat))
         })
         .collect()
 }
 
 #[cfg(windows)]
-pub fn independent_grip_splits() -> Vec<(Rect, Rect)> {
+pub fn independent_grip_splits() -> Vec<(Rect, Option<Rect>)> {
     independent_window_splits()
         .into_iter()
         .map(|(_, video, chat)| (video, chat))
@@ -265,7 +283,7 @@ pub fn sync_session(channels: &[String], layout: &str, reserve_chat: bool, linke
 /// Drop closed streams from the dock snapshot and retile the rest in place.
 pub fn drop_closed_channels(running: &[String]) {
     if snapshot().layout == "independent" {
-        sync_independent_session(running);
+        sync_independent_session(running, None);
         if !has_independent_placements() {
             clear_session();
             return;

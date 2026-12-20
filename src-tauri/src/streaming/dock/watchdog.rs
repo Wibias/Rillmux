@@ -10,6 +10,7 @@ fn start_dock_visibility_watchdog() {
         // 0 = shown/normal, 1 = minimized as a group
         let mut group_minimized = false;
         let mut seam_suppressed = false;
+        let mut mover_hidden = false;
         // Remember last-known member HWNDs. Once minimized, title/area scans
         // often miss borderless mpv (iconic rect is ~160x28), so without a
         // cache the watchdog never observes IsIconic and never syncs.
@@ -21,7 +22,11 @@ fn start_dock_visibility_watchdog() {
         loop {
             thread::sleep(Duration::from_millis(sleep_ms));
             let cfg = crate::dock::snapshot();
-            // Sync whenever the dock is active (linked grips and/or reserved chat).
+            let mover_only = !cfg.linked && !cfg.reserve_chat && !cfg.channels.is_empty();
+            if mover_hidden && !mover_only {
+                crate::dock::show_grips();
+                mover_hidden = false;
+            }
             let dock_active = !cfg.channels.is_empty() && (cfg.linked || cfg.reserve_chat);
             let dock_active = dock_active || crate::dock::has_independent_placements();
             if !dock_active {
@@ -34,7 +39,24 @@ fn start_dock_visibility_watchdog() {
                 last_hwnd_count = 0;
                 last_focus = None;
                 last_popup = false;
-                sleep_ms = dock_watchdog_interval_ms(false, false);
+                // Keep the monitor picker available without linking minimize/restore.
+                if mover_only {
+                    let mut players = dock_member_hwnds(&cfg.channels, false);
+                    players.retain(|&hwnd| !is_hwnd_iconic(hwnd));
+                    let anchor = topmost_dock_member(&players);
+                    if anchor.is_none() != mover_hidden {
+                        mover_hidden = anchor.is_none();
+                        if mover_hidden {
+                            crate::dock::hide_grips();
+                        } else {
+                            crate::dock::show_grips();
+                        }
+                    }
+                    if let Some(hwnd) = anchor {
+                        crate::dock::restack_grips_above(hwnd as isize);
+                    }
+                }
+                sleep_ms = dock_watchdog_interval_ms(mover_only, false);
                 continue;
             }
             let found = dock_member_hwnds(&cfg.channels, cfg.reserve_chat);

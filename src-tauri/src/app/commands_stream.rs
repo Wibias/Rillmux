@@ -137,6 +137,7 @@ async fn close_owned_chatterino() -> Result<(), String> {
 #[tauri::command]
 async fn layout_watching(
     channels: Vec<String>,
+    chat_channels: Option<Vec<String>>,
     reserve_chat: bool,
     layout: Option<String>,
     linked_dock: Option<bool>,
@@ -155,6 +156,7 @@ async fn layout_watching(
     tauri::async_runtime::spawn_blocking(move || {
         let result = streaming::layout_watching(
             &channels,
+            chat_channels.as_deref(),
             reserve_chat,
             layout.as_deref(),
             linked_dock,

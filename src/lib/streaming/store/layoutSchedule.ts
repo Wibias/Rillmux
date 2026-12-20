@@ -14,16 +14,18 @@ export function scheduleLayoutAfterReady() {
     layoutState.timer = null;
     const settings = useSettingsStore.getState().settings;
     if (settings.streaming.streamOpenMode === "independent") {
-      const channels = chatterinoChannels();
+      const channels = runningChannels();
+      const chatChannels = chatterinoChannels();
       debugRuntimeEvent("windows", "layout.request", {
         channels: channels.join(","),
-        reserveChat: channels.length > 0,
+        reserveChat: chatChannels.length > 0,
         layout: channels.length ? "independent" : "",
         linkedDock: channels.length > 0,
         chatFraction: settings.streaming.chatWidthFraction,
       });
       void invoke("layout_watching", {
         channels,
+        chatChannels,
         reserveChat: false,
         layout: channels.length ? "independent" : undefined,
         linkedDock: false,

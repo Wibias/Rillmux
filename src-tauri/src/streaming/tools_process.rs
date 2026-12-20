@@ -99,20 +99,20 @@ pub(crate) fn cleanup_legacy_streamlink_resources(resource_dir: &Path) -> u64 {
     freed
 }
 
-fn resolve_streamlink(
+pub(crate) fn resolve_streamlink(
     source: &str,
     custom: Option<&str>,
 ) -> Result<(PathBuf, String), StreamError> {
     let custom_key = custom.map(str::to_string);
     if let Ok(guard) = streamlink_cache().lock() {
-        if let Some((cached_source, cached_custom, path)) = guard.as_ref() {
+        if let Some((cached_source, cached_custom, path, actual_source)) = guard.as_ref() {
             if cached_source == source && cached_custom.as_deref() == custom && path.is_file() {
-                return Ok((path.clone(), cached_source.clone()));
+                return Ok((path.clone(), actual_source.clone()));
             }
         }
     }
 
-    let resolved = match source {
+    let resolved: (PathBuf, String) = match source {
         "custom" => {
             let path = custom
                 .filter(|s| !s.is_empty())
@@ -141,7 +141,12 @@ fn resolve_streamlink(
     };
 
     if let Ok(mut guard) = streamlink_cache().lock() {
-        *guard = Some((source.to_string(), custom_key, resolved.0.clone()));
+        *guard = Some((
+            source.to_string(),
+            custom_key,
+            resolved.0.clone(),
+            resolved.1.clone(),
+        ));
     }
     Ok(resolved)
 }

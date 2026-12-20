@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
 
+## [0.5.29] - 2026-12-20
+
+### Added
+
+- A weekly GitHub Actions check opens or updates an issue when a newer stable Streamlink Windows build is available.
+
+### Changed
+
+- Updated the bundled Windows version of Streamlink from 8.4.0 to 8.6.3.
+
+### Fixed
+
+- Streams no longer close on startup when a channel lacks the selected video preset. Rillmux tries other frame rates at the same resolution before trying lower resolutions. Custom quality lists keep their original order.
+- The setup check now reports the Streamlink executable and version used for playback, including when Rillmux falls back to the system installation.
+
 ## [0.5.28] - 2026-12-19
 
 ### Added

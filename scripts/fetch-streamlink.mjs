@@ -7,9 +7,9 @@
  * fail the build instead of shipping to users.
  *
  * Usage: node scripts/fetch-streamlink.mjs [tag] [sha256]
- * Default tag: 8.4.0-1
+ * Default tag: scripts/streamlink-version.mjs
  *
- * When bumping the tag, update PINNED_SHA256 below:
+ * When bumping the tag, update the shared tag and SHA-256 together:
  *   curl -sL -o sl.zip <asset-url> && sha256sum sl.zip
  */
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -20,16 +20,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
-const PINNED = {
-  "8.4.0-1":
-    "a8d3bd2b409e6d1b1f7a0e2a5c0cbfba619775e475da3f31285af08d680fb71c",
-};
+import { bundledTag, bundledSha256 } from "./streamlink-version.mjs";
 
-const version = process.argv[2] ?? "8.4.0-1";
-const expectedHash = process.argv[3] ?? PINNED[version];
+const version = process.argv[2] ?? bundledTag;
+const expectedHash = process.argv[3] ?? (version === bundledTag ? bundledSha256 : undefined);
 if (!expectedHash) {
   console.error(
-    `No pinned SHA-256 for tag ${version}. Pass it as second argument and add it to PINNED in this script.`,
+    `No pinned SHA-256 for tag ${version}. Pass it as second argument and update scripts/streamlink-version.mjs.`,
   );
   process.exit(1);
 }
@@ -37,7 +34,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "src-tauri", "resources", "streamlink");
 const readmePath = path.join(outDir, "README.md");
 const readme = await readFile(readmePath, "utf8").catch(() => null);
-const assetUrl = `https://github.com/streamlink/windows-builds/releases/download/${version}/streamlink-${version}-py314-x86_64.zip`;
+const assetUrl = `https://github.com/streamlink/windows-builds/releases/download/${version}/streamlink-${version}-py315-x86_64.zip`;
 
 console.log(`Fetching Streamlink ${version}…`);
 console.log(assetUrl);
@@ -198,7 +195,11 @@ if (path.resolve(payloadRoot) !== path.resolve(outDir)) {
     // Node's rename() of extracted directories intermittently fails with
     // EPERM on Windows (AV/indexer holding a handle). Copy then remove.
     if (entry.isDirectory()) {
-      await cp(from, to, { recursive: true });
+      const trioTests = path.join(payloadRoot, "pkgs", "trio", "_tests");
+      await cp(from, to, {
+        recursive: true,
+        filter: (source) => source !== trioTests,
+      });
       await rm(from, { recursive: true, force: true });
     } else {
       await rename(from, to);

@@ -1,5 +1,29 @@
 // Stream startup: Streamlink process, mpv spawn, and session registration.
 
+// Twitch labels vary by broadcast and Streamlink version. Keep explicit
+// selector lists intact and expand only the built-in video presets.
+fn streamlink_selector(quality: &str) -> String {
+    let presets = ["2160p", "1440p", "1080p", "720p", "480p", "360p", "160p"];
+    let resolution = match quality {
+        "2160p60" | "1440p60" | "1080p60" | "720p60" => quality.trim_end_matches("60"),
+        _ => quality,
+    };
+    let Some(index) = presets.iter().position(|&p| p == resolution) else {
+        return quality.to_owned();
+    };
+    let mut choices = vec![quality.to_owned()];
+    for height in &presets[index..] {
+        for fps in ["60", "50", "", "30"] {
+            let name = format!("{height}{fps}");
+            if name != quality {
+                choices.push(name);
+            }
+        }
+    }
+    choices.push("worst".into());
+    choices.join(",")
+}
+
 pub fn start_stream(
     app: &AppHandle,
     state: &SharedStreaming,
@@ -242,7 +266,7 @@ pub fn start_stream(
         }
     }
     args.push(format!("twitch.tv/{channel}"));
-    args.push(quality.clone());
+    args.push(streamlink_selector(&quality));
 
     let replace_existing = req.replace_existing.unwrap_or(false);
     let replace_ids = if replace_existing {

@@ -560,11 +560,15 @@ fn independent_chat_hwnd(channel: &str) -> Option<*mut core::ffi::c_void> {
 fn place_independent_pairs() -> usize {
     let mut ready = 0usize;
     for (channel, video, chat) in crate::dock::independent_window_splits() {
-        let player = find_player_window(&channel);
-        let chat_hwnd = chat.and_then(|_| independent_chat_hwnd(&channel));
-        if let Some(hwnd) = player {
-            move_hwnd_to(hwnd, rect_from_dock(video), false);
+        let Some(player) = find_player_window(&channel) else {
+            continue;
+        };
+        if is_hwnd_iconic(player) {
+            ready += 1;
+            continue;
         }
+        let chat_hwnd = chat.and_then(|_| independent_chat_hwnd(&channel));
+        move_hwnd_to(player, rect_from_dock(video), false);
         if let (Some(hwnd), Some(chat)) = (chat_hwnd, chat) {
             move_hwnd_to(hwnd, rect_from_dock(chat), true);
             if let Some(pid) = independent_chatterino_pids()
@@ -575,7 +579,7 @@ fn place_independent_pairs() -> usize {
                 close_extra_chatterino_windows(pid, hwnd);
             }
         }
-        if player.is_some() && (chat.is_none() || chat_hwnd.is_some()) {
+        if chat.is_none() || chat_hwnd.is_some() {
             ready += 1;
         }
     }

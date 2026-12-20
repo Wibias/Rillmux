@@ -227,6 +227,7 @@ mod leftover_grip_tests {
         let previous = vec![IndependentPlacement {
             channel: "beta".into(),
             with_chat: true,
+            hidden: false,
             monitor: 1,
             same_monitor_offset: 0,
         }];
@@ -237,6 +238,50 @@ mod leftover_grip_tests {
         assert!(!next[1].with_chat);
         assert_eq!(next[1].channel, "alpha");
         assert_eq!(next[1].monitor, 0);
+    }
+
+    #[test]
+    fn minimizing_one_independent_player_keeps_the_other_switch_available() {
+        let channels = ["a".into(), "b".into()];
+        let mut placements = next_independent_placements(&[], &channels, 2);
+        assert!(update_independent_visibility(
+            &mut placements,
+            &channels[1..]
+        ));
+        assert!(placements[0].hidden);
+        assert!(!placements[1].hidden);
+        assert!(!update_independent_visibility(
+            &mut placements,
+            &channels[1..]
+        ));
+        assert!(update_independent_visibility(&mut placements, &channels));
+        assert!(placements.iter().all(|p| !p.hidden));
+    }
+
+    #[test]
+    fn replacement_stream_uses_the_free_monitor_switch_position() {
+        let first = next_independent_placements(&[], &["a".into(), "b".into(), "c".into()], 2);
+        let remaining = next_independent_placements(&first, &["b".into(), "c".into()], 2);
+        let next =
+            next_independent_placements(&remaining, &["d".into(), "b".into(), "c".into()], 2);
+        assert_eq!(next[0].monitor, next[2].monitor);
+        assert_eq!(next[2].same_monitor_offset, 1);
+        assert_eq!(next[0].same_monitor_offset, 0);
+        let work = Rect {
+            left: 0,
+            top: 0,
+            right: 1280,
+            bottom: 720,
+        };
+        let handle = |p: &IndependentPlacement| {
+            monitor_switch_rect(
+                independent_work_rect(work, p.same_monitor_offset),
+                None,
+                None,
+            )
+        };
+        assert!(handle(&next[0]).bottom <= handle(&next[2]).top);
+        assert_eq!(free_offset(&remaining, 0, "b"), 0);
     }
 
     #[test]

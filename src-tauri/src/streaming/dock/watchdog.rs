@@ -1,6 +1,18 @@
 // Dock visibility watchdog that keeps grips and chat in place.
 
 #[cfg(windows)]
+fn restore_independent_chat(hwnd: *mut core::ffi::c_void) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn ShowWindow(hwnd: *mut core::ffi::c_void, cmd: i32) -> i32;
+    }
+    const SW_RESTORE: i32 = 9;
+    unsafe {
+        ShowWindow(hwnd, SW_RESTORE);
+    }
+}
+
+#[cfg(windows)]
 fn start_dock_visibility_watchdog() {
     static STARTED: AtomicBool = AtomicBool::new(false);
     if STARTED.swap(true, Ordering::SeqCst) {
@@ -11,6 +23,8 @@ fn start_dock_visibility_watchdog() {
         let mut group_minimized = false;
         let mut seam_suppressed = false;
         let mut mover_hidden = false;
+        let mut previous_visible = Vec::<String>::new();
+        let mut paired_chats = std::collections::HashMap::<String, isize>::new();
         // Remember last-known member HWNDs. Once minimized, title/area scans
         // often miss borderless mpv (iconic rect is ~160x28), so without a
         // cache the watchdog never observes IsIconic and never syncs.
@@ -27,8 +41,55 @@ fn start_dock_visibility_watchdog() {
                 crate::dock::show_grips();
                 mover_hidden = false;
             }
+            if cfg.layout == "independent" && !cfg.channels.is_empty() {
+                if group_minimized {
+                    group_minimized = false;
+                    DOCK_GROUP_MINIMIZED.store(false, Ordering::SeqCst);
+                    crate::dock::show_grips();
+                }
+                cached.clear();
+                let mut visible = Vec::new();
+                let mut members = Vec::new();
+                paired_chats.retain(|channel, _| cfg.channels.contains(channel));
+                for channel in &cfg.channels {
+                    let player = find_player_window(channel).filter(|&h| is_hwnd_restored(h));
+                    let chat = independent_chat_hwnd(channel);
+                    if let Some(player) = player {
+                        visible.push(channel.clone());
+                        members.push(player);
+                        if let Some(chat) = chat {
+                            if paired_chats.remove(channel) == Some(chat as isize)
+                                && is_hwnd_iconic(chat)
+                            {
+                                restore_independent_chat(chat);
+                            }
+                            if is_hwnd_restored(chat) {
+                                members.push(chat);
+                            }
+                        }
+                    } else if let Some(chat) = chat.filter(|&h| is_hwnd_restored(h)) {
+                        if previous_visible.contains(channel) {
+                            minimize_dock_group(&[chat]);
+                            paired_chats.insert(channel.clone(), chat as isize);
+                        }
+                    }
+                }
+                let changed = crate::dock::sync_independent_visibility(&visible);
+                previous_visible = visible;
+                if changed {
+                    if let Some(app) = DOCK_APP.get() {
+                        restack_all_points_huds(app);
+                    }
+                }
+                if let Some(anchor) = topmost_dock_member(&members) {
+                    crate::dock::restack_grips_above(anchor as isize);
+                }
+                sleep_ms = dock_watchdog_interval_ms(true, changed);
+                continue;
+            }
+            previous_visible.clear();
+            paired_chats.clear();
             let dock_active = !cfg.channels.is_empty() && (cfg.linked || cfg.reserve_chat);
-            let dock_active = dock_active || crate::dock::has_independent_placements();
             if !dock_active {
                 if group_minimized {
                     group_minimized = false;

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Streams without chat now keep the monitor switch in the upper-right corner of the video. In Independent mode, you can move each player separately, even when only some streams have chat open.
+- Minimizing an independent player leaves other streams available. Reopening a stream on a shared monitor reuses a free spot for its switch.
 
 ## [0.5.30] - 2026-12-20
 

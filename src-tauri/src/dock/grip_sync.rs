@@ -1,9 +1,14 @@
 // Grip reconstruction from the current dock session.
 
-fn place_independent_seam_grips(g: &GripWindows, splits: &[(Rect, Option<Rect>)]) {
+fn place_independent_seam_grips(g: &GripWindows, splits: &[Option<(Rect, Option<Rect>)>]) {
     let handles = std::iter::once((g.chat, g.mover)).chain(g.extra.iter().copied());
-    for ((divider, mover), &(video, chat)) in handles.zip(splits) {
+    for ((divider, mover), &split) in handles.zip(splits) {
         unsafe {
+            let Some((video, chat)) = split else {
+                hide_grip(divider);
+                hide_grip(mover);
+                continue;
+            };
             if let Some(panel) = chat {
                 place_divider_grip(
                     divider,

@@ -25,6 +25,7 @@ pub struct IndependentPlacement {
     pub channel: String,
     pub monitor: usize,
     pub with_chat: bool,
+    pub hidden: bool,
     pub same_monitor_offset: usize,
 }
 
@@ -96,10 +97,20 @@ pub fn independent_work_rect(monitor: Rect, cascade: usize) -> Rect {
     let shift = (cascade as i32) * 48;
     Rect {
         left: monitor.left + shift.min((monitor.width() / 5).max(0)),
-        top: monitor.top + shift.min((monitor.height() / 5).max(0)),
+        top: monitor.top + shift.min(monitor.height() - 150),
         right: monitor.right,
         bottom: monitor.bottom,
     }
+}
+
+fn free_offset(placements: &[IndependentPlacement], monitor: usize, except: &str) -> usize {
+    (0..=placements.len())
+        .find(|&offset| {
+            !placements.iter().any(|p| {
+                p.channel != except && p.monitor == monitor && p.same_monitor_offset == offset
+            })
+        })
+        .unwrap_or(placements.len())
 }
 
 pub fn next_independent_placements(
@@ -108,39 +119,39 @@ pub fn next_independent_placements(
     monitor_count: usize,
 ) -> Vec<IndependentPlacement> {
     let monitors = monitor_count.max(1);
+    let keys: Vec<_> = channels
+        .iter()
+        .map(|c| c.trim().trim_start_matches('#').to_ascii_lowercase())
+        .filter(|key| !key.is_empty())
+        .collect();
     let mut next = Vec::new();
-    for channel in channels {
-        let key = channel.trim().trim_start_matches('#').to_ascii_lowercase();
-        if key.is_empty() {
-            continue;
+    for existing in previous.iter().filter(|p| keys.contains(&p.channel)) {
+        let mut placement = existing.clone();
+        placement.monitor %= monitors;
+        if next.iter().any(|p: &IndependentPlacement| {
+            p.monitor == placement.monitor && p.same_monitor_offset == placement.same_monitor_offset
+        }) {
+            placement.same_monitor_offset =
+                free_offset(&next, placement.monitor, &placement.channel);
         }
-        if let Some(existing) = previous.iter().find(|placement| placement.channel == key) {
-            next.push(IndependentPlacement {
-                channel: key,
-                monitor: existing.monitor % monitors,
-                with_chat: existing.with_chat,
-                same_monitor_offset: existing.same_monitor_offset,
-            });
+        next.push(placement);
+    }
+    for key in &keys {
+        if next.iter().any(|p| p.channel == *key) {
             continue;
         }
         let monitor = (0..monitors)
-            .min_by_key(|idx| {
-                next.iter()
-                    .filter(|placement| placement.monitor == *idx)
-                    .count()
-            })
+            .min_by_key(|idx| next.iter().filter(|p| p.monitor == *idx).count())
             .unwrap_or(0);
-        let cascade = next
-            .iter()
-            .filter(|placement| placement.monitor == monitor)
-            .count();
         next.push(IndependentPlacement {
-            channel: key,
+            channel: key.clone(),
             monitor,
             with_chat: false,
-            same_monitor_offset: cascade,
+            hidden: false,
+            same_monitor_offset: free_offset(&next, monitor, key),
         });
     }
+    next.sort_by_key(|p| keys.iter().position(|key| key == &p.channel));
     next
 }
 
@@ -187,11 +198,7 @@ pub fn move_independent_seam_to_monitor(index: usize, monitor: usize) {
     if index >= placements.len() {
         return;
     }
-    let cascade = placements
-        .iter()
-        .enumerate()
-        .filter(|(other, placement)| *other != index && placement.monitor == monitor)
-        .count();
+    let cascade = free_offset(&placements, monitor, &placements[index].channel);
     placements[index].monitor = monitor;
     placements[index].same_monitor_offset = cascade;
     let next = placements.clone();
@@ -255,11 +262,45 @@ pub fn independent_window_splits() -> Vec<(String, Rect, Option<Rect>)> {
 }
 
 #[cfg(windows)]
-pub fn independent_grip_splits() -> Vec<(Rect, Option<Rect>)> {
-    independent_window_splits()
+pub fn independent_grip_splits() -> Vec<Option<(Rect, Option<Rect>)>> {
+    let splits = independent_window_splits();
+    let Ok(placements) = independent_placements().lock() else {
+        return Vec::new();
+    };
+    splits
         .into_iter()
-        .map(|(_, video, chat)| (video, chat))
+        .map(|(channel, video, chat)| {
+            placements
+                .iter()
+                .any(|p| p.channel == channel && !p.hidden)
+                .then_some((video, chat))
+        })
         .collect()
+}
+
+fn update_independent_visibility(
+    placements: &mut [IndependentPlacement],
+    visible: &[String],
+) -> bool {
+    let mut changed = false;
+    for placement in placements {
+        let hidden = !visible.contains(&placement.channel);
+        changed |= placement.hidden != hidden;
+        placement.hidden = hidden;
+    }
+    changed
+}
+
+#[cfg(windows)]
+pub fn sync_independent_visibility(visible: &[String]) -> bool {
+    let changed = independent_placements()
+        .lock()
+        .map(|mut p| update_independent_visibility(&mut p, visible))
+        .unwrap_or(false);
+    if changed {
+        post_cmd(DockCmd::Sync);
+    }
+    changed
 }
 pub fn sync_session(channels: &[String], layout: &str, reserve_chat: bool, linked: bool) {
     let layout_changed = dock().lock().map(|g| g.layout != layout).unwrap_or(true);

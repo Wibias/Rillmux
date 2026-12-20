@@ -198,7 +198,11 @@ if (path.resolve(payloadRoot) !== path.resolve(outDir)) {
     // Node's rename() of extracted directories intermittently fails with
     // EPERM on Windows (AV/indexer holding a handle). Copy then remove.
     if (entry.isDirectory()) {
-      await cp(from, to, { recursive: true });
+      const trioTests = path.join(payloadRoot, "pkgs", "trio", "_tests");
+      await cp(from, to, {
+        recursive: true,
+        filter: (source) => source !== trioTests,
+      });
       await rm(from, { recursive: true, force: true });
     } else {
       await rename(from, to);

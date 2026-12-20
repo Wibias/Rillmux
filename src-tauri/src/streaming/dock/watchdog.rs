@@ -74,6 +74,16 @@ fn start_dock_visibility_watchdog() {
                         }
                     }
                 }
+                if visible
+                    .iter()
+                    .any(|channel| !previous_visible.contains(channel))
+                {
+                    place_independent_windows(crate::dock::newly_visible_splits(
+                        crate::dock::independent_window_splits(),
+                        &previous_visible,
+                        &visible,
+                    ));
+                }
                 let changed = crate::dock::sync_independent_visibility(&visible);
                 previous_visible = visible;
                 if changed {

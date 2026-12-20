@@ -241,6 +241,15 @@ fn independent_split(work: Rect, fraction: f64, with_chat: bool) -> (Rect, Optio
     (video, Some(chat))
 }
 
+pub fn newly_visible_splits(
+    mut splits: Vec<(String, Rect, Option<Rect>)>,
+    previous: &[String],
+    visible: &[String],
+) -> Vec<(String, Rect, Option<Rect>)> {
+    splits.retain(|(channel, _, _)| visible.contains(channel) && !previous.contains(channel));
+    splits
+}
+
 pub fn independent_window_splits() -> Vec<(String, Rect, Option<Rect>)> {
     let fraction = chat_fraction();
     let monitors = monitor_work_rects();

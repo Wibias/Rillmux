@@ -558,8 +558,15 @@ fn independent_chat_hwnd(channel: &str) -> Option<*mut core::ffi::c_void> {
 
 #[cfg(windows)]
 fn place_independent_pairs() -> usize {
+    place_independent_windows(crate::dock::independent_window_splits())
+}
+
+#[cfg(windows)]
+fn place_independent_windows(
+    splits: Vec<(String, crate::dock::Rect, Option<crate::dock::Rect>)>,
+) -> usize {
     let mut ready = 0usize;
-    for (channel, video, chat) in crate::dock::independent_window_splits() {
+    for (channel, video, chat) in splits {
         let Some(player) = find_player_window(&channel) else {
             continue;
         };

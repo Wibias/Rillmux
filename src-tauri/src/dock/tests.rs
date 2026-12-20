@@ -259,6 +259,24 @@ mod leftover_grip_tests {
     }
 
     #[test]
+    fn restoring_after_disabling_chat_replays_full_width_for_only_the_returning_player() {
+        let work = Rect {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        let (old, _) = independent_split(work, 0.18, true);
+        let (video, chat) = independent_split(work, 0.18, false);
+        let splits = vec![("a".into(), video, chat), ("b".into(), old, None)];
+        let visible = ["a".into(), "b".into()];
+        assert!(newly_visible_splits(splits.clone(), &visible, &visible).is_empty());
+        let replay = newly_visible_splits(splits, &visible[1..], &visible);
+        assert_eq!(replay, vec![("a".into(), work, None)]);
+        assert!(monitor_switch_rect(replay[0].1, replay[0].2, None).left > old.right);
+    }
+
+    #[test]
     fn replacement_stream_uses_the_free_monitor_switch_position() {
         let first = next_independent_placements(&[], &["a".into(), "b".into(), "c".into()], 2);
         let remaining = next_independent_placements(&first, &["b".into(), "c".into()], 2);

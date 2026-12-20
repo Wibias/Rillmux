@@ -1,24 +1,23 @@
 // Grip reconstruction from the current dock session.
 
-fn place_independent_seam_grips(g: &GripWindows, splits: &[(Rect, Rect)]) {
-    const THICK: i32 = DIVIDER_REST_THICK;
-    unsafe {
-        if let Some((video, chat)) = splits.first() {
-            place_divider_grip(
-                g.chat,
-                vertical_divider_rect(chat.left, video.top, video.bottom, THICK),
-            );
-            place_grip(g.mover, mover_rect(*video, Some(*chat)));
-        }
-        for (offset, (video, chat)) in splits.iter().enumerate().skip(1) {
-            let Some((chat_hwnd, mover)) = g.extra.get(offset - 1) else {
+fn place_independent_seam_grips(g: &GripWindows, splits: &[Option<(Rect, Option<Rect>)>]) {
+    let handles = std::iter::once((g.chat, g.mover)).chain(g.extra.iter().copied());
+    for ((divider, mover), &split) in handles.zip(splits) {
+        unsafe {
+            let Some((video, chat)) = split else {
+                hide_grip(divider);
+                hide_grip(mover);
                 continue;
             };
-            place_divider_grip(
-                *chat_hwnd,
-                vertical_divider_rect(chat.left, video.top, video.bottom, THICK),
-            );
-            place_grip(*mover, mover_rect(*video, Some(*chat)));
+            if let Some(panel) = chat {
+                place_divider_grip(
+                    divider,
+                    vertical_divider_rect(panel.left, video.top, video.bottom, DIVIDER_REST_THICK),
+                );
+            } else {
+                hide_grip(divider);
+            }
+            place_grip(mover, mover_rect(video, chat));
         }
     }
 }
@@ -32,7 +31,7 @@ fn reposition_grips_inner() -> Result<(), ()> {
     }
     let cfg = snapshot();
     let mut g = grips().lock().map_err(|_| ())?;
-    if !cfg.linked || cfg.channels.is_empty() {
+    if cfg.channels.is_empty() || (!cfg.linked && cfg.reserve_chat) {
         unsafe {
             destroy_grip(g.chat);
             g.chat = std::ptr::null_mut();
@@ -62,18 +61,13 @@ fn reposition_grips_inner() -> Result<(), ()> {
             };
             unsafe { place_divider_grip(g.chat, seam) };
         }
-    } else if !g.chat.is_null() {
-        unsafe {
-            destroy_grip(g.chat);
-            g.chat = std::ptr::null_mut();
-            destroy_grip(g.mover);
-            g.mover = std::ptr::null_mut();
-        }
+    } else {
+        unsafe { hide_grip(g.chat) };
     }
     // Live-move tile greys with the streams while dragging.
     place_existing_tiles(&g, video, &cfg);
     // Mover always last so it stays above the chat/tile grips.
-    if cfg.reserve_chat && !g.mover.is_null() {
+    if !g.mover.is_null() {
         unsafe { place_grip(g.mover, mover_rect(video, chat_opt)) };
     }
     Ok(())
@@ -219,7 +213,7 @@ fn sync_grips_full(instance: *mut core::ffi::c_void, class: *const u16) {
         for h in g.tiles.drain(..) {
             destroy_grip(h);
         }
-        if !cfg.linked || cfg.channels.is_empty() {
+        if cfg.channels.is_empty() || (!cfg.linked && cfg.reserve_chat) {
             destroy_grip(g.chat);
             g.chat = std::ptr::null_mut();
             destroy_grip(g.mover);
@@ -254,22 +248,18 @@ fn sync_grips_full(instance: *mut core::ffi::c_void, class: *const u16) {
             }
         } else {
             hide_grip(g.chat);
-            hide_grip(g.mover);
         }
 
-        let n = cfg.channels.len().clamp(1, 8);
-        let layout = effective_layout(n, &cfg.layout);
-        for (code, rect) in tile_grip_plan(video, &cfg, layout) {
-            let hwnd = create_grip(instance, class, code);
-            place_grip(hwnd, rect);
-            g.tiles.push(hwnd);
-        }
-        // Always restack the move handle above every other grip.
-        if cfg.reserve_chat {
-            if let Some(chat) = chat_opt {
-                place_grip(g.mover, mover_rect(video, Some(chat)));
+        if cfg.linked {
+            let n = cfg.channels.len().clamp(1, 8);
+            let layout = effective_layout(n, &cfg.layout);
+            for (code, rect) in tile_grip_plan(video, &cfg, layout) {
+                let hwnd = create_grip(instance, class, code);
+                place_grip(hwnd, rect);
+                g.tiles.push(hwnd);
             }
         }
+        place_grip(g.mover, mover_rect(video, chat_opt));
     }
     // Sync owns grip creation/geometry only. The streaming watchdog owns
     // relative Z-order because it has the live mpv/Chatterino HWNDs.

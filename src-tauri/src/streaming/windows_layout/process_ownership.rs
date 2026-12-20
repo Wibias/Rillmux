@@ -558,14 +558,25 @@ fn independent_chat_hwnd(channel: &str) -> Option<*mut core::ffi::c_void> {
 
 #[cfg(windows)]
 fn place_independent_pairs() -> usize {
+    place_independent_windows(crate::dock::independent_window_splits())
+}
+
+#[cfg(windows)]
+fn place_independent_windows(
+    splits: Vec<(String, crate::dock::Rect, Option<crate::dock::Rect>)>,
+) -> usize {
     let mut ready = 0usize;
-    for (channel, video, chat) in crate::dock::independent_window_splits() {
-        let player = find_player_window(&channel);
-        let chat_hwnd = independent_chat_hwnd(&channel);
-        if let Some(hwnd) = player {
-            move_hwnd_to(hwnd, rect_from_dock(video), false);
+    for (channel, video, chat) in splits {
+        let Some(player) = find_player_window(&channel) else {
+            continue;
+        };
+        if is_hwnd_iconic(player) {
+            ready += 1;
+            continue;
         }
-        if let Some(hwnd) = chat_hwnd {
+        let chat_hwnd = chat.and_then(|_| independent_chat_hwnd(&channel));
+        move_hwnd_to(player, rect_from_dock(video), false);
+        if let (Some(hwnd), Some(chat)) = (chat_hwnd, chat) {
             move_hwnd_to(hwnd, rect_from_dock(chat), true);
             if let Some(pid) = independent_chatterino_pids()
                 .lock()
@@ -575,7 +586,7 @@ fn place_independent_pairs() -> usize {
                 close_extra_chatterino_windows(pid, hwnd);
             }
         }
-        if player.is_some() && chat_hwnd.is_some() {
+        if chat.is_none() || chat_hwnd.is_some() {
             ready += 1;
         }
     }

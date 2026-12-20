@@ -24,6 +24,8 @@ pub fn remaining_dock_channels(previous: &[String], running: &[String]) -> Vec<S
 pub struct IndependentPlacement {
     pub channel: String,
     pub monitor: usize,
+    pub with_chat: bool,
+    pub hidden: bool,
     pub same_monitor_offset: usize,
 }
 
@@ -95,10 +97,20 @@ pub fn independent_work_rect(monitor: Rect, cascade: usize) -> Rect {
     let shift = (cascade as i32) * 48;
     Rect {
         left: monitor.left + shift.min((monitor.width() / 5).max(0)),
-        top: monitor.top + shift.min((monitor.height() / 5).max(0)),
+        top: monitor.top + shift.min(monitor.height() - 150),
         right: monitor.right,
         bottom: monitor.bottom,
     }
+}
+
+fn free_offset(placements: &[IndependentPlacement], monitor: usize, except: &str) -> usize {
+    (0..=placements.len())
+        .find(|&offset| {
+            !placements.iter().any(|p| {
+                p.channel != except && p.monitor == monitor && p.same_monitor_offset == offset
+            })
+        })
+        .unwrap_or(placements.len())
 }
 
 pub fn next_independent_placements(
@@ -107,37 +119,39 @@ pub fn next_independent_placements(
     monitor_count: usize,
 ) -> Vec<IndependentPlacement> {
     let monitors = monitor_count.max(1);
+    let keys: Vec<_> = channels
+        .iter()
+        .map(|c| c.trim().trim_start_matches('#').to_ascii_lowercase())
+        .filter(|key| !key.is_empty())
+        .collect();
     let mut next = Vec::new();
-    for channel in channels {
-        let key = channel.trim().trim_start_matches('#').to_ascii_lowercase();
-        if key.is_empty() {
-            continue;
+    for existing in previous.iter().filter(|p| keys.contains(&p.channel)) {
+        let mut placement = existing.clone();
+        placement.monitor %= monitors;
+        if next.iter().any(|p: &IndependentPlacement| {
+            p.monitor == placement.monitor && p.same_monitor_offset == placement.same_monitor_offset
+        }) {
+            placement.same_monitor_offset =
+                free_offset(&next, placement.monitor, &placement.channel);
         }
-        if let Some(existing) = previous.iter().find(|placement| placement.channel == key) {
-            next.push(IndependentPlacement {
-                channel: key,
-                monitor: existing.monitor % monitors,
-                same_monitor_offset: existing.same_monitor_offset,
-            });
+        next.push(placement);
+    }
+    for key in &keys {
+        if next.iter().any(|p| p.channel == *key) {
             continue;
         }
         let monitor = (0..monitors)
-            .min_by_key(|idx| {
-                next.iter()
-                    .filter(|placement| placement.monitor == *idx)
-                    .count()
-            })
+            .min_by_key(|idx| next.iter().filter(|p| p.monitor == *idx).count())
             .unwrap_or(0);
-        let cascade = next
-            .iter()
-            .filter(|placement| placement.monitor == monitor)
-            .count();
         next.push(IndependentPlacement {
-            channel: key,
+            channel: key.clone(),
             monitor,
-            same_monitor_offset: cascade,
+            with_chat: false,
+            hidden: false,
+            same_monitor_offset: free_offset(&next, monitor, key),
         });
     }
+    next.sort_by_key(|p| keys.iter().position(|key| key == &p.channel));
     next
 }
 
@@ -153,12 +167,19 @@ fn write_independent_dock(placements: &[IndependentPlacement]) {
     }
 }
 
-pub fn sync_independent_session(channels: &[String]) {
+pub fn sync_independent_session(channels: &[String], chat_channels: Option<&[String]>) {
     let previous = independent_placements()
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
-    let next = next_independent_placements(&previous, channels, monitor_count());
+    let mut next = next_independent_placements(&previous, channels, monitor_count());
+    if let Some(chats) = chat_channels {
+        for placement in &mut next {
+            placement.with_chat = chats
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(&placement.channel));
+        }
+    }
     if let Ok(mut g) = independent_placements().lock() {
         *g = next.clone();
     }
@@ -177,11 +198,7 @@ pub fn move_independent_seam_to_monitor(index: usize, monitor: usize) {
     if index >= placements.len() {
         return;
     }
-    let cascade = placements
-        .iter()
-        .enumerate()
-        .filter(|(other, placement)| *other != index && placement.monitor == monitor)
-        .count();
+    let cascade = free_offset(&placements, monitor, &placements[index].channel);
     placements[index].monitor = monitor;
     placements[index].same_monitor_offset = cascade;
     let next = placements.clone();
@@ -216,7 +233,24 @@ pub fn independent_seam_work(index: usize) -> Option<Rect> {
     ))
 }
 
-pub fn independent_window_splits() -> Vec<(String, Rect, Rect)> {
+fn independent_split(work: Rect, fraction: f64, with_chat: bool) -> (Rect, Option<Rect>) {
+    if !with_chat {
+        return (work, None);
+    }
+    let (video, chat) = split_work_for_chat(work, fraction);
+    (video, Some(chat))
+}
+
+pub fn newly_visible_splits(
+    mut splits: Vec<(String, Rect, Option<Rect>)>,
+    previous: &[String],
+    visible: &[String],
+) -> Vec<(String, Rect, Option<Rect>)> {
+    splits.retain(|(channel, _, _)| visible.contains(channel) && !previous.contains(channel));
+    splits
+}
+
+pub fn independent_window_splits() -> Vec<(String, Rect, Option<Rect>)> {
     let fraction = chat_fraction();
     let monitors = monitor_work_rects();
     if monitors.is_empty() {
@@ -230,18 +264,52 @@ pub fn independent_window_splits() -> Vec<(String, Rect, Rect)> {
         .filter_map(|placement| {
             let monitor = monitors.get(placement.monitor % monitors.len()).copied()?;
             let work = independent_work_rect(monitor, placement.same_monitor_offset);
-            let (video, chat) = split_work_for_chat(work, fraction);
+            let (video, chat) = independent_split(work, fraction, placement.with_chat);
             Some((placement.channel.clone(), video, chat))
         })
         .collect()
 }
 
 #[cfg(windows)]
-pub fn independent_grip_splits() -> Vec<(Rect, Rect)> {
-    independent_window_splits()
+pub fn independent_grip_splits() -> Vec<Option<(Rect, Option<Rect>)>> {
+    let splits = independent_window_splits();
+    let Ok(placements) = independent_placements().lock() else {
+        return Vec::new();
+    };
+    splits
         .into_iter()
-        .map(|(_, video, chat)| (video, chat))
+        .map(|(channel, video, chat)| {
+            placements
+                .iter()
+                .any(|p| p.channel == channel && !p.hidden)
+                .then_some((video, chat))
+        })
         .collect()
+}
+
+fn update_independent_visibility(
+    placements: &mut [IndependentPlacement],
+    visible: &[String],
+) -> bool {
+    let mut changed = false;
+    for placement in placements {
+        let hidden = !visible.contains(&placement.channel);
+        changed |= placement.hidden != hidden;
+        placement.hidden = hidden;
+    }
+    changed
+}
+
+#[cfg(windows)]
+pub fn sync_independent_visibility(visible: &[String]) -> bool {
+    let changed = independent_placements()
+        .lock()
+        .map(|mut p| update_independent_visibility(&mut p, visible))
+        .unwrap_or(false);
+    if changed {
+        post_cmd(DockCmd::Sync);
+    }
+    changed
 }
 pub fn sync_session(channels: &[String], layout: &str, reserve_chat: bool, linked: bool) {
     let layout_changed = dock().lock().map(|g| g.layout != layout).unwrap_or(true);
@@ -265,7 +333,7 @@ pub fn sync_session(channels: &[String], layout: &str, reserve_chat: bool, linke
 /// Drop closed streams from the dock snapshot and retile the rest in place.
 pub fn drop_closed_channels(running: &[String]) {
     if snapshot().layout == "independent" {
-        sync_independent_session(running);
+        sync_independent_session(running, None);
         if !has_independent_placements() {
             clear_session();
             return;

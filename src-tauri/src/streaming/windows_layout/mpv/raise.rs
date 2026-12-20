@@ -31,7 +31,7 @@ fn raise_hwnd(hwnd: *mut core::ffi::c_void, foreground: bool) {
     const SW_SHOW: i32 = 5;
     const SWP_NOACTIVATE: u32 = 0x0010;
     const SW_SHOWNA: i32 = 8;
-    if hwnd.is_null() {
+    if hwnd.is_null() || (crate::dock::has_independent_placements() && is_hwnd_iconic(hwnd)) {
         return;
     }
     unsafe {

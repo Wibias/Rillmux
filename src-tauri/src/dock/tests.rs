@@ -226,20 +226,105 @@ mod leftover_grip_tests {
     fn existing_independent_monitor_is_kept_when_another_stream_opens() {
         let previous = vec![IndependentPlacement {
             channel: "beta".into(),
+            with_chat: true,
+            hidden: false,
             monitor: 1,
             same_monitor_offset: 0,
         }];
         let next = next_independent_placements(&previous, &["beta".into(), "alpha".into()], 2);
         assert_eq!(next[0].channel, "beta");
         assert_eq!(next[0].monitor, 1);
+        assert!(next[0].with_chat);
+        assert!(!next[1].with_chat);
         assert_eq!(next[1].channel, "alpha");
         assert_eq!(next[1].monitor, 0);
     }
 
     #[test]
+    fn minimizing_one_independent_player_keeps_the_other_switch_available() {
+        let channels = ["a".into(), "b".into()];
+        let mut placements = next_independent_placements(&[], &channels, 2);
+        assert!(update_independent_visibility(
+            &mut placements,
+            &channels[1..]
+        ));
+        assert!(placements[0].hidden);
+        assert!(!placements[1].hidden);
+        assert!(!update_independent_visibility(
+            &mut placements,
+            &channels[1..]
+        ));
+        assert!(update_independent_visibility(&mut placements, &channels));
+        assert!(placements.iter().all(|p| !p.hidden));
+    }
+
+    #[test]
+    fn restoring_after_disabling_chat_replays_full_width_for_only_the_returning_player() {
+        let work = Rect {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        let (old, _) = independent_split(work, 0.18, true);
+        let (video, chat) = independent_split(work, 0.18, false);
+        let splits = vec![("a".into(), video, chat), ("b".into(), old, None)];
+        let visible = ["a".into(), "b".into()];
+        assert!(newly_visible_splits(splits.clone(), &visible, &visible).is_empty());
+        let replay = newly_visible_splits(splits, &visible[1..], &visible);
+        assert_eq!(replay, vec![("a".into(), work, None)]);
+        assert!(monitor_switch_rect(replay[0].1, replay[0].2, None).left > old.right);
+    }
+
+    #[test]
+    fn replacement_stream_uses_the_free_monitor_switch_position() {
+        let first = next_independent_placements(&[], &["a".into(), "b".into(), "c".into()], 2);
+        let remaining = next_independent_placements(&first, &["b".into(), "c".into()], 2);
+        let next =
+            next_independent_placements(&remaining, &["d".into(), "b".into(), "c".into()], 2);
+        assert_eq!(next[0].monitor, next[2].monitor);
+        assert_eq!(next[2].same_monitor_offset, 1);
+        assert_eq!(next[0].same_monitor_offset, 0);
+        let work = Rect {
+            left: 0,
+            top: 0,
+            right: 1280,
+            bottom: 720,
+        };
+        let handle = |p: &IndependentPlacement| {
+            monitor_switch_rect(
+                independent_work_rect(work, p.same_monitor_offset),
+                None,
+                None,
+            )
+        };
+        assert!(handle(&next[0]).bottom <= handle(&next[2]).top);
+        assert_eq!(free_offset(&remaining, 0, "b"), 0);
+    }
+
+    #[test]
+    fn video_only_switch_stays_inside_the_player_on_either_monitor() {
+        for left in [-1920, 0] {
+            let video = Rect {
+                left,
+                top: -50,
+                right: left + 1920,
+                bottom: 1030,
+            };
+            let (full, chat) = independent_split(video, 0.18, false);
+            assert_eq!(full.width(), video.width());
+            assert!(chat.is_none());
+            let handle = monitor_switch_rect(full, chat, None);
+            assert_eq!(handle.width(), MONITOR_SWITCH_WIDTH);
+            assert!(handle.right <= video.right);
+            assert!(handle.top >= video.top + TITLE_BAR_HEIGHT_CSS);
+        }
+    }
+
+    #[test]
     fn empty_session_destroys_leftover_grips() {
         let source = include_str!("grip_sync.rs");
-        assert!(source.contains("if !cfg.linked || cfg.channels.is_empty()"));
+        assert!(source.contains("if cfg.channels.is_empty() || (!cfg.linked && cfg.reserve_chat)"));
         assert!(source.contains("destroy_grip(g.chat)"));
         assert!(source.contains("destroy_grip(g.mover)"));
         assert!(source.contains("for h in g.identifies.drain(..)"));

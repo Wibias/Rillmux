@@ -1,3 +1,4 @@
+import { chatEnabled } from "../../lib/settings/types";
 import { useEffect } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -21,7 +22,11 @@ export function WatchingPage() {
   const setActiveChat = useWatchingStore((s) => s.setActiveChat);
   const settings = useSettingsStore((s) => s.settings);
   const chatProvider = settings.chat.provider;
-  const multi = !settings.streaming.seamlessSwitch;
+  const multi = settings.streaming.streamOpenMode === "multistream";
+  const chats = sessions.filter((s) => chatEnabled(settings, s.channel));
+  const selectedChat = chats.find((s) =>
+    s.channel.toLowerCase() === activeChatChannel?.toLowerCase()
+  ) ?? chats[0];
   const launchError = useWatchingStore((s) => s.error);
 
   useEffect(() => {
@@ -115,7 +120,7 @@ export function WatchingPage() {
                     </button>
                   </>
                 ) : null}
-                {chatProvider === "embedded" ? (
+                {chatProvider === "embedded" && chatEnabled(settings, session.channel) ? (
                   <button
                     type="button"
                     className="button-secondary"
@@ -141,8 +146,8 @@ export function WatchingPage() {
           })}
         </ul>
       </div>
-      {chatProvider === "embedded" ? (
-        <EmbeddedChat channel={activeChatChannel ?? sessions[0]?.channel ?? null} />
+      {chatProvider === "embedded" && selectedChat ? (
+        <EmbeddedChat channel={selectedChat.channel} />
       ) : null}
     </section>
   );

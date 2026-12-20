@@ -1,3 +1,4 @@
+import { wantsChatterino } from "../../settings/types";
 import { invoke, isTauri } from "../../tauri";
 import { useSettingsStore } from "../../settings/store";
 import { debugRuntimeEvent } from "../../diagnostics/runtimeDebug";
@@ -29,15 +30,35 @@ export function syncSlotsFromSessions(sessions: StreamSession[]) {
   useWatchingStore.setState({ slotChannels: [...kept, ...added] });
 }
 
-export async function syncChatterino(channels: string[]) {
+let syncing = false;
+let pendingChannels: string[] | null = null;
+
+export async function syncChatterino(requested: string[]) {
+  pendingChannels = requested;
+  if (syncing) return;
+  syncing = true;
+  try {
+    while (pendingChannels) {
+      const next = pendingChannels;
+      pendingChannels = null;
+      await applyChatterinoChannels(next);
+    }
+  } finally {
+    syncing = false;
+  }
+}
+
+async function applyChatterinoChannels(requested: string[]) {
   if (!isTauri()) return;
   const settings = useSettingsStore.getState().settings;
-  if (settings.chat.provider !== "chatterino") return;
+  const channels = requested.filter((login) => wantsChatterino(settings, login));
+  // stopSession invalidates both keys before refreshing the remaining videos.
+  if (settings.chat.provider !== "chatterino" && !chatSyncState.lastKey && !chatSyncState.inflight) return;
   const key = chatterinoSyncKey(channels);
   if (!key) {
     const hasRunningSessions = useWatchingStore
       .getState()
-      .sessions.some((session) => session.running);
+      .sessions.some((session) => session.running && wantsChatterino(settings, session.channel));
     if (!chatterinoShouldCloseOnEmpty(chatSyncState.inflight, hasRunningSessions)) {
       debugRuntimeEvent("windows", "chatterino.close.skipped", {
         generation: chatSyncState.generation,
@@ -52,7 +73,7 @@ export async function syncChatterino(channels: string[]) {
     debugRuntimeEvent("windows", "chatterino.close.request", {
       generation: chatSyncState.generation,
     });
-    void invoke("close_owned_chatterino")
+    await invoke("close_owned_chatterino")
       .then(() =>
         debugRuntimeEvent("windows", "chatterino.close.result", {
           generation: chatSyncState.generation,
@@ -87,7 +108,7 @@ export async function syncChatterino(channels: string[]) {
     generation,
     channels: channels.join(","),
   });
-  void invoke<string>("open_chatterino_chat", { channels })
+  await invoke<string>("open_chatterino_chat", { channels })
     .then(() => {
       if (generation === chatSyncState.generation) {
         chatSyncState.lastKey = key;

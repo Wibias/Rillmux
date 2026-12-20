@@ -1,3 +1,5 @@
+import { useSettingsStore } from "../lib/settings/store";
+import { chatEnabled } from "../lib/settings/types";
 import type { RefObject } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -37,6 +39,14 @@ export function StreamActionsMenuPanel({
   onClose,
 }: PanelProps) {
   const { t } = useTranslation(["common", "routes"]);
+  const settings = useSettingsStore((s) => s.settings);
+  const setChannelOverride = useSettingsStore((s) => s.setChannelOverride);
+  const login = stream.user_login.toLowerCase();
+  const enabled = chatEnabled(settings, login);
+  function setChat(value: boolean | undefined) {
+    setChannelOverride(login, { chatEnabled: value });
+    onClose();
+  }
   return (
     <div
       id={menuId}
@@ -61,6 +71,18 @@ export function StreamActionsMenuPanel({
           }}
         >
           {t("common:watch")}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => setChat(enabled === settings.chat.enabled ? !enabled : undefined)}
+      >
+        {enabled ? t("routes:streamChatOff") : t("routes:streamChatOn")}
+      </button>
+      {settings.channels[login]?.chatEnabled === settings.chat.enabled ? (
+        <button type="button" role="menuitem" onClick={() => setChat(undefined)}>
+          {t("routes:streamChatReset")}
         </button>
       ) : null}
       <Link

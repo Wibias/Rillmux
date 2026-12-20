@@ -53,6 +53,7 @@ export interface DebugCategories {
 }
 
 export interface ChannelOverride {
+  chatEnabled?: boolean;
   quality?: string;
   lowLatency?: boolean;
   disableAds?: boolean;
@@ -86,6 +87,7 @@ export interface AppSettings {
     mpv: MpvPresetSettings;
   };
   chat: {
+    enabled: boolean;
     provider: ChatProvider;
     customPath: string;
     customArgs: string;
@@ -213,6 +215,7 @@ export const defaultSettings = (): AppSettings => ({
     mpv: defaultMpvPresets(),
   },
   chat: {
+    enabled: true,
     provider: "embedded",
     customPath: "",
     customArgs: "",
@@ -266,6 +269,14 @@ export const defaultSettings = (): AppSettings => ({
   sentryEnabled: false,
 });
 
+export function chatEnabled(settings: AppSettings, login: string): boolean {
+  return settings.channels[login.trim().toLowerCase()]?.chatEnabled ?? settings.chat.enabled;
+}
+
+export function wantsChatterino(settings: AppSettings, login: string): boolean {
+  return settings.chat.provider === "chatterino" && chatEnabled(settings, login);
+}
+
 export function resolveChannelLaunch(
   settings: AppSettings,
   login: string,
@@ -284,7 +295,7 @@ export function resolveChannelLaunch(
   const title = meta?.title || channel;
   const game = meta?.game || "";
   const sideBySideChat =
-    opts?.sideBySideChat ?? settings.chat.provider === "chatterino";
+    opts?.sideBySideChat ?? wantsChatterino(settings, login);
   const playerCustomArgs =
     override.playerCustomArgs ??
     (playerId === "mpv"

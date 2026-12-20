@@ -61,7 +61,7 @@ function SlotActions({
   const {
     t,
     sessionByChannel,
-    slotChannels,
+    chatChannels,
     activeChatChannel,
     chatProvider,
     setActiveChat,
@@ -69,11 +69,11 @@ function SlotActions({
     stopSession,
   } = model;
   const session = sessionByChannel.get(channel);
-  const chatActive = (activeChatChannel ?? slotChannels[0]) === channel;
+  const chatActive = activeChatChannel === channel;
 
   return (
     <div className="ms-slot__actions">
-      {chatProvider === "embedded" ? (
+      {chatProvider === "embedded" && chatChannels.includes(channel) ? (
         <button
           type="button"
           className={`button-secondary${chatActive ? " ms-chat-active" : ""}`}
@@ -251,7 +251,7 @@ export function MultistreamSlotList(model: MultistreamPageModel) {
       ) : (
         <p className="muted">{t("multistream:currentEmpty")}</p>
       )}
-      {chatProvider === "chatterino" && slotChannels.length ? (
+      {chatProvider === "chatterino" && model.chatChannels.length ? (
         <p className="muted ms-chatterino-note">
           {t("multistream:chatterinoNote")}
         </p>

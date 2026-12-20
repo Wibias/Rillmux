@@ -1,3 +1,4 @@
+import { wantsChatterino } from "../../settings/types";
 import { invoke, isTauri } from "../../tauri";
 import { useSettingsStore } from "../../settings/store";
 import { DEFAULT_MULTISTREAM_LAYOUT, isMultistreamLayout, type MultistreamLayout } from "../layout";
@@ -30,26 +31,34 @@ export function layoutChannels(): string[] {
 
 export function chatterinoChannels(): string[] {
   const mode = useSettingsStore.getState().settings.streaming.streamOpenMode;
-  return mode === "multistream" ? layoutChannels() : runningChannels();
+  const settings = useSettingsStore.getState().settings;
+  const channels = mode === "multistream" ? layoutChannels() : runningChannels();
+  return channels.filter((login) => wantsChatterino(settings, login));
 }
 
 export async function syncIndependentChatterino(channels: string[]) {
   if (!isTauri()) return;
   const settings = useSettingsStore.getState().settings;
-  if (settings.chat.provider !== "chatterino") return;
   const desired = new Set(
     channels.flatMap((channel) => {
       const key = channel.trim().toLowerCase();
-      return key ? [key] : [];
+      return key && wantsChatterino(settings, key) ? [key] : [];
     }),
   );
   const opens: Promise<unknown>[] = [];
   for (const channel of desired) {
     if (independentChatChannels.has(channel)) continue;
+    // Track pending opens too, so disabling chat during startup can close it.
+    independentChatChannels.add(channel);
     opens.push(
       invoke("open_independent_chatterino_chat", { channel })
-        .then(() => independentChatChannels.add(channel))
+        .then(() => {
+          if (!independentChatChannels.has(channel)) {
+            return invoke("close_independent_chatterino_chat", { channel }).catch(() => undefined);
+          }
+        })
         .catch((reason) => {
+          independentChatChannels.delete(channel);
           useWatchingStore.setState({
             error:
               reason instanceof Error

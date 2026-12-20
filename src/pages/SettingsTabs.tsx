@@ -128,6 +128,19 @@ export function SettingsChatPanel() {
   const setSettings = useSettingsStore((s) => s.setSettings);
   return (
     <SettingsTabPanel>
+        <label className="settings__row settings__row--check">
+          <input
+            type="checkbox"
+            checked={settings.chat.enabled}
+            onChange={(e) =>
+              setSettings({ chat: { ...settings.chat, enabled: e.target.checked } })
+            }
+          />
+          <span className="settings__check-text">
+            {t("settings:chatEnabled")}
+            <small className="muted">{t("settings:chatEnabledHint")}</small>
+          </span>
+        </label>
         <div className="settings__row">
           <div className="settings__label">
             <span>{t("settings:chatProvider")}</span>

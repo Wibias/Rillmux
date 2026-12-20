@@ -153,10 +153,27 @@ fn relaunch_dock_chatterino(remaining: &[String]) {
     {
         return;
     }
-    let channels = remaining.to_vec();
+    // Video slots can include channels whose chat was explicitly disabled.
+    let last = last_chatterino_channels()
+        .lock()
+        .map(|list| list.clone())
+        .unwrap_or_default();
+    let channels = remaining_chat_channels(remaining, &last);
+    if channels.is_empty() || channels.len() == last.split(';').count() {
+        // The frontend closes an empty dock. Never relaunch an unchanged split.
+        return;
+    }
     thread::spawn(move || {
         let _ = launch_chatterino_for_channels(&channels);
     });
+}
+
+fn remaining_chat_channels(remaining: &[String], last: &str) -> Vec<String> {
+    last.split(';')
+        .filter_map(|entry| entry.strip_prefix("t:"))
+        .filter(|login| remaining.iter().any(|channel| channel == login))
+        .map(str::to_owned)
+        .collect()
 }
 
 pub fn stop_all(state: &StreamingState) -> Result<(), StreamError> {

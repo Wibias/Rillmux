@@ -30,7 +30,25 @@ export function syncSlotsFromSessions(sessions: StreamSession[]) {
   useWatchingStore.setState({ slotChannels: [...kept, ...added] });
 }
 
+let syncing = false;
+let pendingChannels: string[] | null = null;
+
 export async function syncChatterino(requested: string[]) {
+  pendingChannels = requested;
+  if (syncing) return;
+  syncing = true;
+  try {
+    while (pendingChannels) {
+      const next = pendingChannels;
+      pendingChannels = null;
+      await applyChatterinoChannels(next);
+    }
+  } finally {
+    syncing = false;
+  }
+}
+
+async function applyChatterinoChannels(requested: string[]) {
   if (!isTauri()) return;
   const settings = useSettingsStore.getState().settings;
   const channels = requested.filter((login) => wantsChatterino(settings, login));
@@ -55,7 +73,7 @@ export async function syncChatterino(requested: string[]) {
     debugRuntimeEvent("windows", "chatterino.close.request", {
       generation: chatSyncState.generation,
     });
-    void invoke("close_owned_chatterino")
+    await invoke("close_owned_chatterino")
       .then(() =>
         debugRuntimeEvent("windows", "chatterino.close.result", {
           generation: chatSyncState.generation,
@@ -90,7 +108,7 @@ export async function syncChatterino(requested: string[]) {
     generation,
     channels: channels.join(","),
   });
-  void invoke<string>("open_chatterino_chat", { channels })
+  await invoke<string>("open_chatterino_chat", { channels })
     .then(() => {
       if (generation === chatSyncState.generation) {
         chatSyncState.lastKey = key;

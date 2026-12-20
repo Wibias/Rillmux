@@ -67,3 +67,32 @@ it.each(["independent", "multistream"] as const)(
     }
   },
 );
+
+it("reapplies the latest chat selection after a delayed dock restart", async () => {
+  vi.useFakeTimers();
+  const settings = defaultSettings();
+  settings.streaming.streamOpenMode = "multistream";
+  settings.chat.provider = "chatterino";
+  useSettingsStore.setState({ settings });
+  const channels = ["a", "b"];
+  useWatchingStore.setState({
+    slotChannels: channels,
+    sessions: channels.map((channel) => ({
+      channel, id: channel, quality: "best", running: true,
+    })),
+  });
+  chatSyncState.lastKey = "a,b";
+  let finish!: () => void;
+  vi.mocked(invoke).mockReturnValueOnce(new Promise<void>((resolve) => {
+    finish = resolve;
+  }));
+  useSettingsStore.getState().setChannelOverride("b", { chatEnabled: false });
+  syncChatLayout();
+  expect(invoke).toHaveBeenCalledWith("open_chatterino_chat", { channels: ["a"] });
+  useSettingsStore.getState().setChannelOverride("b", null);
+  syncChatLayout();
+  finish();
+  await vi.advanceTimersByTimeAsync(110);
+  expect(invoke).toHaveBeenCalledWith("open_chatterino_chat", { channels });
+  expect(chatSyncState.lastKey).toBe("a,b");
+});

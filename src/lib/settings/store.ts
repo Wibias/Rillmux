@@ -76,6 +76,13 @@ export function migrateSettings(raw: unknown): AppSettings {
   };
   const prevSchema = input.schemaVersion ?? 0;
 
+  const channels = { ...base.channels, ...input.channels };
+  for (const [login, override] of Object.entries(channels)) {
+    if (override?.chatEnabled !== undefined && typeof override.chatEnabled !== "boolean") {
+      channels[login] = { ...override, chatEnabled: undefined };
+    }
+  }
+
   const merged: AppSettings = {
     ...base,
     ...input,
@@ -98,7 +105,11 @@ export function migrateSettings(raw: unknown): AppSettings {
         ),
       },
     },
-    chat: { ...base.chat, ...input.chat },
+    chat: {
+      ...base.chat,
+      ...input.chat,
+      enabled: typeof input.chat?.enabled === "boolean" ? input.chat.enabled : base.chat.enabled,
+    },
     streaming: {
       ...base.streaming,
       ...input.streaming,
@@ -226,7 +237,7 @@ export function migrateSettings(raw: unknown): AppSettings {
       })(),
     },
     hotkeys: { ...defaultHotkeys(), ...input.hotkeys },
-    channels: { ...base.channels, ...input.channels },
+    channels,
     schemaVersion: SETTINGS_SCHEMA_VERSION,
   };
 

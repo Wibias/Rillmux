@@ -328,6 +328,16 @@ describe("resolveChannelLaunch", () => {
     expect(resolveChannelLaunch(saved, "CHAT").playerCustomArgs).toContain("--geometry=82%");
   });
 
+  it("ignores non-boolean chat preferences in imported settings", () => {
+    expect(migrateSettings({ chat: { enabled: "false" } }).chat.enabled).toBe(true);
+    const saved = migrateSettings({
+      chat: { enabled: false },
+      channels: { video: { chatEnabled: "false", quality: "best" } },
+    });
+    expect(chatEnabled(saved, "video")).toBe(false);
+    expect(saved.channels.video.quality).toBe("best");
+  });
+
   it("resets chat without deleting a channel's quality", () => {
     const { setChannelOverride } = useSettingsStore.getState();
     setChannelOverride("Video", { quality: "720p", chatEnabled: false });

@@ -10,7 +10,7 @@
   "dragHint": "Drag to reorder tiles.",
   "chatPick": "Chat",
   "chatActive": "Chat active",
-  "chatterinoNote": "Chatterino7 opens one tab per stream — switch tabs there.",
+  "chatterinoNote": "Chatterino7 opens one tab per stream with chat enabled — switch tabs there.",
   "searchTitle": "Add channel",
   "searchPlaceholder": "Search Twitch channels…",
   "searchMinChars": "Type at least 2 characters to search all of Twitch.",

@@ -1,3 +1,4 @@
+import { wantsChatterino } from "../../settings/types";
 import { listen } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "../../tauri";
 import { createOwnedListenerSet } from "../../tauri/ownedListenerSet";
@@ -8,7 +9,7 @@ import { useWatchingStore } from "../store";
 import type { StreamStatusEvent } from "./types";
 import { syncViewerPresence } from "./presenceSync";
 import { runningChannels } from "./layoutChannels";
-import { afterSessionsChanged } from "./layoutSchedule";
+import { afterSessionsChanged, syncChatLayout } from "./layoutSchedule";
 
 export function syncEventSub() {
   if (!isTauri()) return;
@@ -89,6 +90,14 @@ export async function bindStreamingListeners(): Promise<() => void> {
   ]);
   syncEventSub();
   syncViewerPresence();
-  return unlisten;
+  const unsubscribe = useSettingsStore.subscribe(({ settings }, previous) => {
+    if (runningChannels().some((login) =>
+      wantsChatterino(settings, login) !== wantsChatterino(previous.settings, login)
+    )) syncChatLayout();
+  });
+  return () => {
+    unsubscribe();
+    unlisten();
+  };
 }
 

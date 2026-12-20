@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
 
+## [0.5.30] - 2026-12-20
+
+### Added
+
+- Turn off **Show chat by default** in **Settings → Chat** to watch without chat. Use a stream’s three-dot menu to save a different choice for that channel.
+- Multistream keeps all videos visible and opens only the chats you choose. When the last chat closes, the videos use the full width.
+
 ## [0.5.29] - 2026-12-20
 
 ### Added

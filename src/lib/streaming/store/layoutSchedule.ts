@@ -14,8 +14,7 @@ export function scheduleLayoutAfterReady() {
     layoutState.timer = null;
     const settings = useSettingsStore.getState().settings;
     if (settings.streaming.streamOpenMode === "independent") {
-      const channels =
-        settings.chat.provider === "chatterino" ? runningChannels() : [];
+      const channels = chatterinoChannels();
       debugRuntimeEvent("windows", "layout.request", {
         channels: channels.join(","),
         reserveChat: channels.length > 0,
@@ -46,7 +45,7 @@ export function scheduleLayoutAfterReady() {
       return;
     }
     const mode = settings.streaming.streamOpenMode;
-    const reserveChat = settings.chat.provider === "chatterino";
+    const reserveChat = chatterinoChannels().length > 0;
     const linkedDock =
       mode === "multistream" && settings.streaming.linkedDock;
     const layout = currentLayout();
@@ -89,13 +88,17 @@ export function afterSessionsChanged() {
     count: channels.length,
     layoutChannels: layoutChannels().join(","),
   });
+  syncChatLayout();
+  syncEventSub();
+  syncViewerPresence();
+}
+
+export function syncChatLayout() {
   if (useSettingsStore.getState().settings.streaming.streamOpenMode === "independent") {
     void syncIndependentChatterino(chatterinoChannels());
   } else {
     void syncChatterino(chatterinoChannels());
   }
-  syncEventSub();
-  syncViewerPresence();
   scheduleLayoutAfterReady();
 }
 

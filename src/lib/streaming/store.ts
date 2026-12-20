@@ -3,7 +3,7 @@ import { invoke, isTauri } from "../tauri";
 import type { HelixStream } from "../twitch/helix";
 import { getChannelStreams, getUsersByLogin } from "../twitch/helix";
 import { useSettingsStore } from "../settings/store";
-import { resolveChannelLaunch } from "../settings/types";
+import { chatEnabled, resolveChannelLaunch, wantsChatterino } from "../settings/types";
 import { captureAppError } from "../sentryCapture";
 import { debugRuntimeEvent } from "../diagnostics/runtimeDebug";
 import { layoutCapacity } from "./layout";
@@ -13,7 +13,7 @@ import type { StreamSession, WatchingState } from "./store/types";
 import { ensurePresenceMetadata, syncViewerPresence } from "./store/presenceSync";
 import { currentLayout, runningChannels, chatterinoChannels, syncIndependentChatterino } from "./store/layoutChannels";
 import { syncSlotsFromSessions, syncChatterino } from "./store/chatterinoStoreSync";
-import { scheduleLayoutAfterReady, afterSessionsChanged } from "./store/layoutSchedule";
+import { scheduleLayoutAfterReady, afterSessionsChanged, syncChatLayout } from "./store/layoutSchedule";
 import { syncEventSub, stubHelixStream } from "./store/listeners";
 import { chatSyncState, presenceState } from "./store/state";
 
@@ -117,7 +117,8 @@ export const useWatchingStore = create<WatchingState>((set, get) => ({
     }
 
     const replaceExisting = seamless && running.length > 0;
-    const hasChatterino = settings.chat.provider === "chatterino";
+    const hasChatterino = wantsChatterino(settings, channel) ||
+      (multi && chatterinoChannels().length > 0);
     const reserveChat = hasChatterino && mode !== "independent";
     const besideChat = hasChatterino;
 
@@ -225,7 +226,7 @@ export const useWatchingStore = create<WatchingState>((set, get) => ({
           session,
         ],
         activeChatChannel:
-          settings.chat.provider === "embedded"
+          settings.chat.provider === "embedded" && chatEnabled(settings, channel)
             ? stream.user_login
             : state.activeChatChannel,
       }));
@@ -255,7 +256,8 @@ export const useWatchingStore = create<WatchingState>((set, get) => ({
     const settings = useSettingsStore.getState().settings;
     const mode = settings.streaming.streamOpenMode;
     const multi = mode === "multistream";
-    const hasChatterino = settings.chat.provider === "chatterino";
+    const hasChatterino = wantsChatterino(settings, toLogin) ||
+      (multi && chatterinoChannels().some((login) => login !== from));
     const reserveChat = hasChatterino && mode !== "independent";
     const previousSlotIndex = get().slotChannels.indexOf(from);
     debugRuntimeEvent("raids", "raid.follow", {
@@ -315,7 +317,7 @@ export const useWatchingStore = create<WatchingState>((set, get) => ({
     }
     set({
       activeChatChannel:
-        settings.chat.provider === "embedded" &&
+        settings.chat.provider === "embedded" && chatEnabled(settings, toLogin) &&
         (get().activeChatChannel?.toLowerCase() === from ||
           !get().activeChatChannel)
           ? toLogin
@@ -510,10 +512,7 @@ export const useWatchingStore = create<WatchingState>((set, get) => ({
     void syncChatterino(chatterinoChannels());
   },
 
-  applyLayout: () => {
-    scheduleLayoutAfterReady();
-    void syncChatterino(chatterinoChannels());
-  },
+  applyLayout: syncChatLayout,
 
   setActiveChat: (channel) => set({ activeChatChannel: channel }),
 }));

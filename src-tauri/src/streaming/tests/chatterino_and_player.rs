@@ -1,6 +1,16 @@
 // Chatterino reuse, dock ownership, and mpv player window behavior.
 
 #[test]
+fn dock_restart_keeps_video_only_channels_out_of_chat() {
+    let remaining = vec!["video".to_owned(), "chat".to_owned()];
+    assert_eq!(
+        remaining_chat_channels(&remaining, "t:ended;t:chat"),
+        vec!["chat"]
+    );
+    assert!(remaining_chat_channels(&remaining, "t:ended").is_empty());
+}
+
+#[test]
 fn chatterino_reuses_a_live_instance_for_the_same_channels() {
     assert!(chatterino_should_reuse(true, "t:forsen", "t:forsen"));
     assert!(!chatterino_should_reuse(false, "t:forsen", "t:forsen"));

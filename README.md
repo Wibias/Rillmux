@@ -28,6 +28,7 @@ About includes **View changelog** and a setup check once Streamlink, mpv, and Ch
 - Follow outgoing raids from a prompt over mpv or Chatterino when the raid starts
 - Streamlink launch (bundled in release builds, or the system install)
 - Watching list with Streamlink status; choose **Independent**, **Seamless**, or **Multistream** opening behavior
+- Toggle **Show chat by default** in **Settings → Chat**. The three-dot menu on a stream saves a per-channel exception. Only enabled chats share the Multistream dock.
 - Embedded chat by default, or Chatterino7 / a browser; the docked Chatterino uses an isolated Rillmux-owned profile so unrelated user windows are left alone
 - Quality, low latency, ad filter, player, hotkeys, per-channel overrides, tray
 - Desktop notifications when followed channels go live (global off switch + per-channel mute)
@@ -78,13 +79,13 @@ Twitch Client ID for local builds: set `TWITCH_CLIENT_ID` / `VITE_TWITCH_CLIENT_
 
 ## Release (maintainers)
 
-Keep the version in sync in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` (currently **0.5.29**).
+Keep the version in sync in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` (currently **0.5.30**).
 
 Pushes to `main` or `master` expect a PR with green CI (`frontend`, `rust`, and `react-doctor`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the frontend and rust checks again before building installers.
 
 ```bash
-git tag v0.5.29
-git push origin v0.5.29
+git tag v0.5.30
+git push origin v0.5.30
 ```
 
 That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `tauri build` (NSIS + MSI + updater signatures) → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.

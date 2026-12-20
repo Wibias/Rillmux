@@ -118,6 +118,8 @@
   "playerInstallPortablePot": "No PowerShell? Download the installer from Daum and run it. If the app still cannot find it, set Player to Custom and browse to PotPlayerMini64.exe.",
   "playerInstallDownloadLink": "Open download link",
   "playerNoClose": "Keep player open (--player-no-close)",
+  "chatEnabled": "Show chat by default",
+  "chatEnabledHint": "Use the three-dot menu on a stream to override this setting for that channel.",
   "chatProvider": "Chat provider",
   "chatProviderHint": "mpv = video; Chatterino7 = chat. Independent mode can open several standalone player windows while Chatterino tracks their chats; Multistream coordinates player tiles and can reserve the linked chat dock.",
   "chatEmbedded": "Embedded (in-app)",

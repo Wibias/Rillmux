@@ -287,7 +287,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       if (patch === null) {
         delete channels[key];
       } else {
-        channels[key] = { ...channels[key], ...patch };
+        const next = { ...channels[key], ...patch };
+        if (Object.values(next).every((value) => value === undefined)) {
+          delete channels[key];
+        } else {
+          channels[key] = next;
+        }
       }
       return {
         settings: migrateSettings({ ...state.settings, channels }),

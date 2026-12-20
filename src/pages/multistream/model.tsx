@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/auth/store";
 import { useFollowedLiveStreams } from "../../lib/browse/useFollowedLive";
+import { chatEnabled } from "../../lib/settings/types";
 import { useSettingsStore } from "../../lib/settings/store";
 import { useWatchingStore, type StreamSession } from "../../lib/streaming/store";
 import { watchingPhase, watchingStatusText } from "../../lib/streaming/status";
@@ -50,6 +51,7 @@ export function useMultistreamPage() {
   const settings = useSettingsStore((s) => s.settings);
   const setSettings = useSettingsStore((s) => s.setSettings);
   const chatProvider = settings.chat.provider;
+  const chatChannels = slotChannels.filter((login) => chatEnabled(settings, login));
   const multi = !settings.streaming.seamlessSwitch;
 
   const [query, setQuery] = useState("");
@@ -320,7 +322,8 @@ export function useMultistreamPage() {
     onSlotPointerDown,
     onSlotPointerMove,
     endSlotDrag,
-    activeChatChannel,
+    chatChannels,
+    activeChatChannel: chatChannels.find((login) => login === activeChatChannel?.toLowerCase()) ?? chatChannels[0],
     chatProvider,
     setActiveChat,
     toggleMute,

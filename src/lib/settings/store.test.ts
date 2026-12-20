@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  chatEnabled,
   defaultSettings,
   resolveChannelLaunch,
   SETTINGS_SCHEMA_VERSION,
 } from "./types";
-import { migrateSettings } from "./store";
+import { migrateSettings, useSettingsStore } from "./store";
 import {
   composeMpvPlayerArgs,
   defaultMpvPresets,
@@ -313,6 +314,26 @@ describe("resolveChannelLaunch", () => {
     expect(launch.playerId).toBe("mpv");
     expect(launch.playerCustomArgs).toContain("--no-border");
     expect(launch.playerCustomArgs).toContain("forsen-live");
+  });
+
+  it("keeps the previous default and applies saved chat exceptions in both directions", () => {
+    const settings = migrateSettings({ chat: { provider: "chatterino" } });
+    expect(chatEnabled(settings, "other")).toBe(true);
+    settings.channels.video = { chatEnabled: false };
+    expect(resolveChannelLaunch(settings, "Video").playerCustomArgs).not.toContain("--geometry=82%");
+    settings.chat.enabled = false;
+    settings.channels.chat = { chatEnabled: true };
+    const saved = migrateSettings(JSON.parse(JSON.stringify(settings)));
+    expect(chatEnabled(saved, "other")).toBe(false);
+    expect(resolveChannelLaunch(saved, "CHAT").playerCustomArgs).toContain("--geometry=82%");
+  });
+
+  it("resets chat without deleting a channel's quality", () => {
+    const { setChannelOverride } = useSettingsStore.getState();
+    setChannelOverride("Video", { quality: "720p", chatEnabled: false });
+    setChannelOverride("video", { chatEnabled: undefined });
+    expect(useSettingsStore.getState().settings.channels.video).toEqual({ quality: "720p" });
+    setChannelOverride("video", null);
   });
 
   it("composes side-by-side mpv geometry when chat is Chatterino", () => {

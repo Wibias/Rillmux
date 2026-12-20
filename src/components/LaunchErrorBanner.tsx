@@ -6,7 +6,8 @@ import {
   type DoctorReport,
 } from "../lib/doctor";
 import { useWatchingStore } from "../lib/streaming/store";
-import { invoke, isTauri } from "../lib/tauri";
+import { isTauri } from "../lib/tauri";
+import { getDoctorReport } from "../lib/getDoctorReport";
 
 /** Global watch/launch error with Streamlink install help when relevant. */
 export function LaunchErrorBanner() {
@@ -26,7 +27,7 @@ export function LaunchErrorBanner() {
     }
     let cancelled = false;
     setChecking(true);
-    invoke<DoctorReport>("get_doctor_report")
+    getDoctorReport()
       .then((data) => {
         if (!cancelled) setReport(data);
       })
@@ -55,7 +56,7 @@ export function LaunchErrorBanner() {
             status={report?.streamlink ?? { found: false }}
             onRecheck={() => {
               setChecking(true);
-              invoke<DoctorReport>("get_doctor_report")
+              getDoctorReport()
                 .then(setReport)
                 .finally(() => setChecking(false));
             }}

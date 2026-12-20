@@ -1,13 +1,21 @@
 // Tauri commands for doctor, Twitch account auth, and website/claim sessions.
 
 #[tauri::command]
-async fn get_doctor_report() -> Result<DoctorReport, String> {
+async fn get_doctor_report(
+    streamlink_source: Option<String>,
+    streamlink_custom_path: Option<String>,
+) -> Result<DoctorReport, String> {
     // Probing `streamlink --version`, `mpv --version` and the registry can
     // take seconds (AV scans, cold Python start) — never run it on the
     // main thread (sync commands) or a runtime worker without offloading.
-    tauri::async_runtime::spawn_blocking(doctor::run_doctor)
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        doctor::run_doctor(
+            streamlink_source.as_deref().unwrap_or("bundled"),
+            streamlink_custom_path.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

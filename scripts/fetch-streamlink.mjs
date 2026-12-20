@@ -7,7 +7,7 @@
  * fail the build instead of shipping to users.
  *
  * Usage: node scripts/fetch-streamlink.mjs [tag] [sha256]
- * Default tag: 8.4.0-1
+ * Default tag: 8.6.3-1
  *
  * When bumping the tag, update PINNED_SHA256 below:
  *   curl -sL -o sl.zip <asset-url> && sha256sum sl.zip
@@ -21,11 +21,11 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const PINNED = {
-  "8.4.0-1":
-    "a8d3bd2b409e6d1b1f7a0e2a5c0cbfba619775e475da3f31285af08d680fb71c",
+  "8.6.3-1":
+    "3b1f1470d4b135080a8107ca2917379ca3ff5acadbcdc215568b79eea1450497",
 };
 
-const version = process.argv[2] ?? "8.4.0-1";
+const version = process.argv[2] ?? "8.6.3-1";
 const expectedHash = process.argv[3] ?? PINNED[version];
 if (!expectedHash) {
   console.error(
@@ -37,7 +37,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "src-tauri", "resources", "streamlink");
 const readmePath = path.join(outDir, "README.md");
 const readme = await readFile(readmePath, "utf8").catch(() => null);
-const assetUrl = `https://github.com/streamlink/windows-builds/releases/download/${version}/streamlink-${version}-py314-x86_64.zip`;
+const assetUrl = `https://github.com/streamlink/windows-builds/releases/download/${version}/streamlink-${version}-py315-x86_64.zip`;
 
 console.log(`Fetching Streamlink ${version}…`);
 console.log(assetUrl);

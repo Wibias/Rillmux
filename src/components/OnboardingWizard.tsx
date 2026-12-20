@@ -6,7 +6,8 @@ import { PlayerSetupHelp, StreamlinkSetupHelp } from "./SetupHelp";
 import type { DoctorReport } from "../lib/doctor";
 import { useAuthStore } from "../lib/auth/store";
 import { useSettingsStore } from "../lib/settings/store";
-import { invoke, isTauri } from "../lib/tauri";
+import { isTauri } from "../lib/tauri";
+import { getDoctorReport } from "../lib/getDoctorReport";
 import { normalizeAppVersion } from "../lib/updater/prompt";
 import "./OnboardingWizard.css";
 
@@ -29,7 +30,7 @@ export function OnboardingWizard() {
   const refresh = useCallback(() => {
     if (!isTauri()) return;
     setChecking(true);
-    invoke<DoctorReport>("get_doctor_report")
+    getDoctorReport()
       .then(setReport)
       .catch(() => setReport(null))
       .finally(() => setChecking(false));

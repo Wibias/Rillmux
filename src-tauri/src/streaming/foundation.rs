@@ -21,7 +21,7 @@ use crate::branding::{PLAYER_WINDOW_PREFIX, PLAYER_WINDOW_PREFIX_LEGACY};
 use crate::doctor::{find_chatterino_path, find_mpv_path, find_streamlink_path, which_on_path};
 
 /// Cached tool paths so every `stream_start` does not re-walk PATH/fallbacks.
-type StreamlinkCacheEntry = (String, Option<String>, PathBuf);
+type StreamlinkCacheEntry = (String, Option<String>, PathBuf, String);
 static STREAMLINK_PATH_CACHE: OnceLock<Mutex<Option<StreamlinkCacheEntry>>> = OnceLock::new();
 static MPV_PATH_CACHE: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
 static CHATTERINO_PATH_CACHE: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();

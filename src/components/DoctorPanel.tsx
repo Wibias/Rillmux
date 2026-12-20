@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { invoke, isTauri } from "../lib/tauri";
+import { isTauri } from "../lib/tauri";
+import { getDoctorReport } from "../lib/getDoctorReport";
 import type { DoctorReport } from "../lib/doctor";
 import {
   PlayerSetupHelp,
@@ -144,7 +145,7 @@ export function DoctorPanel() {
       return;
     }
     setChecking(true);
-    invoke<DoctorReport>("get_doctor_report")
+    getDoctorReport()
       .then((data) => {
         setReport(data);
         setError(null);

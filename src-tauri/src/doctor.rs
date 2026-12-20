@@ -390,20 +390,23 @@ fn resolve_tool(path_names: &[&str], fallbacks: Vec<PathBuf>, version_args: &[&s
     }
 }
 
-pub fn run_doctor() -> DoctorReport {
+pub fn run_doctor(source: &str, custom: Option<&str>) -> DoctorReport {
     refresh_path_from_registry();
 
-    let mut streamlink = resolve_tool(
-        &["streamlinkw.exe", "streamlink.exe", "streamlink"],
-        streamlink_fallbacks(),
-        &["--version"],
-    );
-    // Prefer labeling bundled when under app resources.
-    if let Some(path) = streamlink.path.as_deref() {
-        if path.contains("resources\\streamlink") || path.contains("resources/streamlink") {
-            streamlink.source = Some("bundled".into());
-        }
-    }
+    let streamlink = match crate::streaming::resolve_streamlink(source, custom) {
+        Ok((path, actual_source)) => ToolStatus {
+            found: true,
+            version: read_version(&path, &["--version"]),
+            path: Some(path.to_string_lossy().into_owned()),
+            source: Some(actual_source),
+        },
+        Err(_) => ToolStatus {
+            found: false,
+            path: None,
+            version: None,
+            source: None,
+        },
+    };
 
     DoctorReport {
         streamlink,
@@ -431,8 +434,15 @@ mod tests {
     }
 
     #[test]
+    fn doctor_respects_missing_custom_streamlink() {
+        let report = run_doctor("custom", Some(""));
+        assert!(!report.streamlink.found);
+        assert!(report.streamlink.path.is_none());
+    }
+
+    #[test]
     fn doctor_report_has_min_version() {
-        let report = run_doctor();
+        let report = run_doctor("bundled", None);
         assert_eq!(report.min_streamlink_version, "8.0.0");
     }
 
@@ -513,7 +523,7 @@ mod tests {
         if std::env::var("ProgramFiles").is_err() {
             return;
         }
-        let report = run_doctor();
+        let report = run_doctor("bundled", None);
         assert!(
             report.mpv.found,
             "doctor should find winget mpv at {}",

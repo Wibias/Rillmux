@@ -7,9 +7,9 @@
  * fail the build instead of shipping to users.
  *
  * Usage: node scripts/fetch-streamlink.mjs [tag] [sha256]
- * Default tag: 8.6.3-1
+ * Default tag: scripts/streamlink-version.mjs
  *
- * When bumping the tag, update PINNED_SHA256 below:
+ * When bumping the tag, update the shared tag and SHA-256 together:
  *   curl -sL -o sl.zip <asset-url> && sha256sum sl.zip
  */
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -20,16 +20,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
-const PINNED = {
-  "8.6.3-1":
-    "3b1f1470d4b135080a8107ca2917379ca3ff5acadbcdc215568b79eea1450497",
-};
+import { bundledTag, bundledSha256 } from "./streamlink-version.mjs";
 
-const version = process.argv[2] ?? "8.6.3-1";
-const expectedHash = process.argv[3] ?? PINNED[version];
+const version = process.argv[2] ?? bundledTag;
+const expectedHash = process.argv[3] ?? (version === bundledTag ? bundledSha256 : undefined);
 if (!expectedHash) {
   console.error(
-    `No pinned SHA-256 for tag ${version}. Pass it as second argument and add it to PINNED in this script.`,
+    `No pinned SHA-256 for tag ${version}. Pass it as second argument and update scripts/streamlink-version.mjs.`,
   );
   process.exit(1);
 }

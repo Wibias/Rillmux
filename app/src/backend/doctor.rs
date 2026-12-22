@@ -1,7 +1,8 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
@@ -48,6 +49,16 @@ impl Package {
             Self::Chatterino7 => "SevenTV.Chatterino7",
         }
     }
+
+    /// Held while an install of this package runs.
+    fn turn(self) -> &'static Mutex<()> {
+        static MPV: Mutex<()> = Mutex::new(());
+        static CHATTERINO7: Mutex<()> = Mutex::new(());
+        match self {
+            Self::Mpv => &MPV,
+            Self::Chatterino7 => &CHATTERINO7,
+        }
+    }
 }
 
 impl DoctorReport {
@@ -70,16 +81,15 @@ fn has_winget() -> bool {
 /// Whether it worked is for `run_doctor` to say. `stop` ends winget early.
 pub fn install(package: Package, stop: &AtomicBool) {
     let id = package.id();
-    let outcome = hidden_command("winget")
+    let mut command = hidden_command("winget");
+    command
         .args(["install", "--exact", "--id", id, "--source", "winget"])
         .args(["--silent", "--disable-interactivity"])
         .args(["--accept-package-agreements", "--accept-source-agreements"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .and_then(|child| wait(child, stop));
-    let outcome = match outcome {
+        .stderr(Stdio::null());
+    let outcome = match run(&mut command, package.turn(), stop) {
         Ok(Some(status)) => status.to_string(),
         Ok(None) => "stopped".into(),
         Err(error) => error.to_string(),
@@ -87,8 +97,15 @@ pub fn install(package: Package, stop: &AtomicBool) {
     crate::diagnostics::log_line(&format!("winget install {id}: {outcome}"));
 }
 
-/// The exit status, or nothing if `stop` ended the process.
-fn wait(mut child: Child, stop: &AtomicBool) -> std::io::Result<Option<ExitStatus>> {
+/// The exit status, or nothing if `stop` ended the process. Starts once the
+/// process before it in `turn` is gone.
+fn run(
+    command: &mut Command,
+    turn: &Mutex<()>,
+    stop: &AtomicBool,
+) -> std::io::Result<Option<ExitStatus>> {
+    let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut child = command.spawn()?;
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(Some(status));
@@ -606,18 +623,24 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn a_program_that_hangs_can_be_stopped() {
-        let child = hidden_command("ping")
-            .args(["-n", "60", "127.0.0.1"])
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
+    fn a_program_that_hangs_can_be_stopped_and_started_over() {
+        static TURN: Mutex<()> = Mutex::new(());
+        let ping = |times: &'static str, stop: &std::sync::Arc<AtomicBool>| {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                let mut command = hidden_command("ping");
+                command.args(["-n", times, "127.0.0.1"]);
+                run(command.stdout(Stdio::null()), &TURN, &stop).unwrap()
+            })
+        };
         let stop = std::sync::Arc::<AtomicBool>::default();
-        let stopping = stop.clone();
-        let waiting = std::thread::spawn(move || wait(child, &stopping).unwrap());
+        let hanging = ping("60", &stop);
         std::thread::sleep(Duration::from_millis(500));
-        assert!(!waiting.is_finished());
+        let next = ping("1", &Default::default());
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!hanging.is_finished() && !next.is_finished());
         stop.store(true, Ordering::Relaxed);
-        assert!(waiting.join().unwrap().is_none());
+        assert!(hanging.join().unwrap().is_none());
+        assert!(next.join().unwrap().is_some_and(|status| status.success()));
     }
 }

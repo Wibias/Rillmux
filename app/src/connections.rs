@@ -143,7 +143,6 @@ impl Connections {
         self.checked(check);
         let current = |run: &Run| Arc::ptr_eq(&run.stop, stop);
         if !self.runs.get(&package).is_some_and(current) {
-            // A newer attempt has replaced this one.
             return;
         }
         self.runs.remove(&package);

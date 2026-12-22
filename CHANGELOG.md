@@ -7,17 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **Install mpv and Chatterino7 with one click**, in the setup wizard and under **About**, if they are missing. Rillmux downloads them through `winget`. An install that takes longer than five minutes can be started over. Without `winget` the steps to install them yourself are shown as before.
-- The setup wizard has a step for Chatterino7. It is optional.
-
 ### Planned
 
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
 
 ## [0.6.1] - 2026-12-22
+
+### Added
+
+- **Install mpv and Chatterino7 with one click**, in the setup wizard and under **About**, if they are missing. Rillmux downloads them through `winget`. An install that takes longer than five minutes can be started over. Without `winget` the steps to install them yourself are shown as before.
+- The setup wizard has a step for Chatterino7. It is optional.
 
 ### Changed
 

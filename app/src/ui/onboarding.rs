@@ -206,7 +206,10 @@ pub fn view(s: &State, t: &Theme) -> Option<El> {
     } else {
         // While mpv is missing, installing it is the step's main action.
         let tools = &s.connections;
-        let running = tools.installs.get(&Package::Mpv) == Some(&Install::Running);
+        let running = matches!(
+            tools.installs.get(&Package::Mpv),
+            Some(Install::Running | Install::Slow)
+        );
         let install = index == PLAYER
             && !running
             && (tools.doctor.as_ref()).is_some_and(|report| report.winget && !report.mpv.found);

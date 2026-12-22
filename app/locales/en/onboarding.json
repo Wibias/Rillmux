@@ -38,7 +38,7 @@
   "installNote": "Downloads it with winget and accepts its license for you. Windows may ask for permission.",
   "installWait": "Installing can take a few minutes. You can go on meanwhile, About shows the result.",
   "installRetry": "Try again",
-  "installSlow": "This takes longer than usual. Look for a Windows prompt in the taskbar, or try again.",
+  "installSlow": "Still installing. Look for a Windows prompt in the taskbar. Try again stops this attempt.",
   "installFailed": "It could not be installed, or the install was canceled. Try again, or install it yourself.",
   "installByHand": "Or install it yourself",
   "chatterinoFound": "Chatterino7 found",

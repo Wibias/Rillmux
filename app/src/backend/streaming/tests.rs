@@ -24,7 +24,7 @@ mod tests {
             program: "ping".into(),
             options: Vec::new(),
             target: [channel.into(), "best".into()],
-            login: 0,
+            login: crate::twitch_web_auth::login_changes(),
         };
         let prepared = |seconds: &str, since: Instant| {
             let mut ping = Command::new("ping");
@@ -53,7 +53,7 @@ mod tests {
         put(prepared("30", Instant::now()));
         assert!(take_prepared(&state, &lookup("b")).is_none());
         let other_login = Lookup {
-            login: 1,
+            login: u64::MAX,
             ..lookup("a")
         };
         assert!(take_prepared(&state, &other_login).is_none());

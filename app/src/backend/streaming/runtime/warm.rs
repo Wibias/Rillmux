@@ -86,7 +86,8 @@ pub fn keep_warm(state: &SharedStreaming, revision: u64, program: Option<PathBuf
     slot.wanted = program;
     drop(slot);
     if off {
-        discard_prepared(state, |_| true);
+        // The setting may be back on by now, with a stream looked up since.
+        discard_prepared(state, |_| revision == state.ahead_revision());
     }
     if let Some(other) = other {
         other.streamlink.stop();

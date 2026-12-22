@@ -65,7 +65,12 @@ fn stream_quality(req: &LaunchRequest) -> Result<String, StreamError> {
 }
 
 fn streamlink_options(req: &LaunchRequest) -> Vec<String> {
-    let mut args: Vec<String> = Vec::new();
+    // By default Streamlink asks for new video every 6 seconds, though Twitch
+    // adds some every 2. The player then runs dry in between.
+    let mut args = vec![
+        "--hls-playlist-reload-time".to_owned(),
+        "segment".to_owned(),
+    ];
     if req.low_latency.unwrap_or(false) {
         args.push("--twitch-low-latency".into());
     }

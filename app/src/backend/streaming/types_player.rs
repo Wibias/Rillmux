@@ -417,8 +417,9 @@ fn selected_player_volume(
 
 /// Playback speed mpv is raised to while auto catch-up drains a lag.
 const CATCH_UP_SPEED: f64 = 1.1;
-/// Buffered lead (seconds) above which playback counts as behind live.
-const CATCH_UP_ENTER_SECS: f64 = 6.0;
+/// Buffered lead (seconds) above which playback counts as behind live. At the
+/// live edge it already reaches 6.
+const CATCH_UP_ENTER_SECS: f64 = 8.0;
 /// Buffered lead (seconds) below which playback returns to normal speed.
 const CATCH_UP_EXIT_SECS: f64 = 2.0;
 

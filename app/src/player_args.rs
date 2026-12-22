@@ -68,11 +68,18 @@ pub fn compose(
     );
     add(mpv.loop_reload, &["--loop-playlist=inf", "--loop-file=inf"]);
     // Catch-up drains a forward buffer; without one there is no lag to measure.
+    // Playback starts with two seconds in reserve, and gets them back after it
+    // ran dry, so a short hiccup does not stop the picture.
     // Without donate-buffer=no, mpv adds the unused forward buffer (150 MB) to
     // the rewind limit.
     add(
         mpv.cache_rewind || mpv.auto_catch_up,
-        &["--cache=yes", "--demuxer-donate-buffer=no"],
+        &[
+            "--cache=yes",
+            "--cache-pause-initial=yes",
+            "--cache-pause-wait=2",
+            "--demuxer-donate-buffer=no",
+        ],
     );
     if mpv.cache_rewind {
         // The backend moves the buffer to the disk once it can watch its size.
@@ -121,7 +128,7 @@ mod tests {
             compose(&player, " --mute=yes ", "a", "Hi", false),
             "--force-window=yes --keep-open=no --hwdec=auto --no-border --no-keepaspect-window \
              --window-maximized=yes --loop-playlist=inf --loop-file=inf --cache=yes \
-             --demuxer-donate-buffer=no --demuxer-max-back-bytes=60M \
+             --cache-pause-initial=yes --cache-pause-wait=2 --demuxer-donate-buffer=no --demuxer-max-back-bytes=60M \
              --volume-max=100 --volume=100 \
              --title=\"a-hi\" --force-media-title=\"a-hi\" --mute=yes"
         );

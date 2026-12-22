@@ -110,6 +110,7 @@ impl Prepared {
     /// Streamlink ends by itself if the channel is offline.
     fn fits(&mut self, lookup: &Lookup) -> bool {
         self.lookup == *lookup
+            && self.lookup.login == crate::twitch_web_auth::login_changes()
             && self.since.elapsed() < PREPARED_FOR
             && matches!(self.streamlink.child.try_wait(), Ok(None))
     }

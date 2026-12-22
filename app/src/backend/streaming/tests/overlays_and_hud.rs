@@ -341,8 +341,8 @@ fn selected_volume_respects_mode_and_ceiling() {
 #[test]
 fn catch_up_uses_hysteresis_around_the_buffered_lead() {
     // Engage only once the lead clearly exceeds the enter threshold.
-    assert!(!catch_up_should_engage(false, 5.9));
-    assert!(catch_up_should_engage(false, 6.1));
+    assert!(!catch_up_should_engage(false, 7.9));
+    assert!(catch_up_should_engage(false, 8.1));
     // Once engaged, keep going until the lead drains below the exit band.
     assert!(catch_up_should_engage(true, 2.5));
     assert!(!catch_up_should_engage(true, 1.9));

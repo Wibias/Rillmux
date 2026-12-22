@@ -23,7 +23,7 @@
   "quality": "Quality",
   "qualityCustom": "Custom quality",
   "lowLatency": "Twitch low latency",
-  "lowLatencyHint": "Passes --twitch-low-latency (closer to live). Cold start is dominated by Twitch playlist fetch (~2s), not this flag.",
+  "lowLatencyHint": "A few seconds closer to live, with less video in reserve. Turn it off if the picture stops now and then.",
   "prepareStreams": "Start streams faster",
   "prepareStreamsHint": "Looks a stream up while the pointer rests on it, and keeps one Streamlink loaded (about 50 MB of memory). No video is downloaded before you click.",
   "disableAds": "Filter Twitch ads",

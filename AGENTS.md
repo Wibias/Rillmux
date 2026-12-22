@@ -1,3 +1,12 @@
+## Required Skills
+
+These steps are mandatory for agents. Complete each skill, not only load it, and report what it left open.
+
+- Before every `git commit` that changes more than documentation: `simplify`.
+- Before every `git push` and before `gh pr create`: `github-delivery`, with its review of the whole change.
+- For any visible change to the interface, icons or logo: also `design-with-ai`, finished before the push.
+- If a skill cannot run or cannot finish, stop and ask the user. Do not skip it.
+
 ## Learned User Preferences
 
 - Keep the title bar at 38px; do not shrink it back to 32px when changing window size or other chrome.

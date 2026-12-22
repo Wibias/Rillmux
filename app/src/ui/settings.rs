@@ -65,7 +65,7 @@ pub fn select(
         .px(11.0)
         .gap(8.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.sunken)
         .hover_fill(t.hover)
         .border(1.0, t.border)
@@ -122,7 +122,7 @@ fn check(
     t: &Theme,
     toggle: fn(&mut Settings),
 ) -> El {
-    let mut mark = el().size(18.4, 18.4).radius(3.0).center();
+    let mut mark = el().size(18.4, 18.4).radius(5.0).center();
     mark = if on {
         mark.fill(t.accent)
             .child(icon(&icons::CHECK, 13.0).color(rune::Color::WHITE))
@@ -165,7 +165,7 @@ fn boxed(input: El, t: &Theme) -> El {
         .h(36.0)
         .px(11.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.sunken)
         .border(1.0, t.border)
         .child(input)
@@ -1010,7 +1010,7 @@ fn shortcut_field(keys: &Hotkeys, (key, label, access): Shortcut, t: &Theme) -> 
         .h(36.0)
         .px(11.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.sunken)
         .border(1.0, t.border)
         .child(line(text, 13.6, REGULAR, color).a11y_hidden())
@@ -1255,7 +1255,7 @@ fn general_tab(s: &State, t: &Theme) -> Vec<El> {
         s.form
             .error
             .as_deref()
-            .map(|error| paragraph(error, 13.0, t.danger).py(12.0)),
+            .map(|error| paragraph(error, 13.0, t.danger_text).py(12.0)),
     );
     rows
 }
@@ -1279,7 +1279,7 @@ fn tab_button(tab: Tab, label: &str, active: bool, t: &Theme) -> El {
         .min_h(40.0)
         .px(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .child(line(tr(label), 14.7, weight, color).a11y_hidden())
         .on_press(move |s: &mut State| s.form.tab = tab);
     if active {
@@ -1318,7 +1318,7 @@ pub fn page(s: &State, _: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
         .w_full()
         .px(16.0)
         .py(3.2)
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
         .children(rows);

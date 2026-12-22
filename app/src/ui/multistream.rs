@@ -1,6 +1,6 @@
 //! The Multistream page: layout, tile order, and adding channels.
 
-use rune::{col, el, icon, row, Color, Cursor, Cx, El, Phase, SurfaceFit};
+use rune::{col, el, icon, row, Cursor, Cx, El, Phase, SurfaceFit};
 
 use super::components::*;
 use super::search::section;
@@ -124,7 +124,7 @@ fn slot_row(s: &State, login: &str, index: usize, count: usize, t: &Theme) -> El
         Some(session) => {
             let color = match session.phase.as_str() {
                 "ready" => t.success,
-                "error" => t.danger,
+                "error" => t.danger_text,
                 _ => t.muted,
             };
             line(watching::status_text(session), 12.0, REGULAR, color)
@@ -140,7 +140,7 @@ fn slot_row(s: &State, login: &str, index: usize, count: usize, t: &Theme) -> El
         .px(12.0)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(if dragged { t.hover } else { t.elevated })
         .border(1.0, if dragged { t.accent } else { t.border })
         .cursor(Cursor::Grab)
@@ -213,13 +213,8 @@ fn slot_actions(s: &State, login: &str, session: &StreamSession, t: &Theme) -> E
                 .on_press(move |s: &mut State| watching::toggle_mute(s, mute_id.clone())),
         )
         .child(
-            button(
-                format!("stop-{id}"),
-                tr("multistream:stop"),
-                Look::Primary,
-                t,
-            )
-            .on_press(move |s: &mut State| watching::stop(s, stop_id.clone())),
+            button(format!("stop-{id}"), tr("multistream:stop"), Look::Stop, t)
+                .on_press(move |s: &mut State| watching::stop(s, stop_id.clone())),
         )
 }
 
@@ -269,28 +264,15 @@ fn live_card(s: &State, live: &Stream, full: bool, t: &Theme) -> El {
     {
         thumb = thumb.pixels_fit(image.pixels(), SurfaceFit::Fill);
     }
-    let badge = row()
-        .absolute(6.4, 6.4)
-        .h(16.0)
-        .px(5.6)
-        .center()
-        .radius(3.0)
-        .fill(t.danger)
-        .child(line(
-            tr("routes:liveBadge").to_uppercase(),
-            9.9,
-            800,
-            Color::WHITE,
-        ));
     let viewers = format!("{} viewers", format::viewers(live.viewer_count));
     col()
         .key(format!("live-{}", live.id))
         .w(LIVE_CARD)
         .padding(1.0)
-        .radius(4.0)
+        .clip_rounded(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
-        .child(el().child(thumb).child(badge))
+        .child(el().child(thumb).child(stream::live_badge(t)))
         .child(
             col()
                 .w_full()
@@ -315,7 +297,7 @@ fn result_row(s: &State, channel: &Channel, full: bool, t: &Theme) -> El {
         thumb = thumb.pixels_fit(image.pixels(), SurfaceFit::Fill);
     }
     let (label, color) = if channel.is_live {
-        ("multistream:live", t.danger)
+        ("multistream:live", t.danger_text)
     } else {
         ("multistream:offline", t.faint)
     };
@@ -333,7 +315,7 @@ fn result_row(s: &State, channel: &Channel, full: bool, t: &Theme) -> El {
         .padding(8.0)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
         .child(thumb)

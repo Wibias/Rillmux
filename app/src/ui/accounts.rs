@@ -50,7 +50,7 @@ fn chip(s: &State, key: &'static str, connected: bool, label: &str, t: &Theme) -
         .px(9.6)
         .gap(7.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(if s.open_panel == Some(key) {
             t.hover
         } else {
@@ -162,9 +162,9 @@ fn website(s: &State, t: &Theme) -> El {
         .child(
             el().w_full()
                 .padding(9.6)
-                .radius(4.0)
-                .fill(t.elevated.mix(t.danger, 0.09))
-                .border(1.0, t.border.mix(t.danger, 0.45))
+                .radius(RADIUS)
+                .fill(t.danger_soft)
+                .border(1.0, t.danger_line)
                 .child(paragraph(tr("common:playbackAuthWarning"), 12.0, t.text)),
         )
         .child(line(tr("common:playbackAuthToken"), 12.5, SEMIBOLD, t.text).a11y_hidden())
@@ -174,7 +174,7 @@ fn website(s: &State, t: &Theme) -> El {
                 .h(36.0)
                 .px(11.0)
                 .center_y()
-                .radius(4.0)
+                .radius(RADIUS)
                 .fill(t.sunken)
                 .border(1.0, t.border)
                 .child(input),
@@ -189,7 +189,7 @@ fn website(s: &State, t: &Theme) -> El {
         connections
             .web_error
             .as_deref()
-            .map(|error| paragraph(error, 12.5, t.danger)),
+            .map(|error| paragraph(error, 12.5, t.danger_text)),
     )
 }
 
@@ -253,6 +253,6 @@ fn claims(s: &State, t: &Theme) -> El {
         connections
             .claims_error
             .as_deref()
-            .map(|error| paragraph(error, 12.5, t.danger)),
+            .map(|error| paragraph(error, 12.5, t.danger_text)),
     )
 }

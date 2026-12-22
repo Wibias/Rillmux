@@ -34,7 +34,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             .px(14.0)
             .gap(12.0)
             .center_y()
-            .radius(4.0)
+            .radius(RADIUS)
             .fill(t.elevated)
             .border(1.0, t.accent)
             .child(

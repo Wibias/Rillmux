@@ -34,7 +34,7 @@ pub fn dialog(key: &'static str, title: &str, width: f32, t: &Theme) -> (El, El)
         .label(title)
         .w(width)
         .max_h(600.0)
-        .radius(8.0)
+        .radius(14.0)
         .fill(t.elevated)
         .border(1.0, t.border_strong);
     (shade, panel)
@@ -199,7 +199,7 @@ pub fn view(s: &State, t: &Theme) -> Option<El> {
                 .pt(20.0)
                 .gap(4.0)
                 .child(line(count, 12.0, REGULAR, t.faint))
-                .child(line(tr("onboarding:title"), 24.0, 300, t.text).role("heading"))
+                .child(page_title(tr("onboarding:title"), t))
                 .child(paragraph(tr("onboarding:lede"), 13.0, t.muted))
                 .child(line(tr(TITLES[index]), 15.0, SEMIBOLD, t.text).pt(10.0)),
         )

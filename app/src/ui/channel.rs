@@ -16,7 +16,7 @@ fn card(t: &Theme) -> El {
         .padding(14.0)
         .gap(10.0)
         .items_start()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
 }

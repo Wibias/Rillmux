@@ -85,7 +85,7 @@ fn nav_link(s: &State, route: Route, key: &'static str, glyph: &'static Icon, t:
             .px(6.0)
             .center()
             .radius(9.2)
-            .fill(if active { t.accent } else { t.hover })
+            .fill(if active { t.accent } else { t.border })
             .child(line(
                 count.to_string(),
                 10.9,
@@ -106,7 +106,7 @@ fn nav_link(s: &State, route: Route, key: &'static str, glyph: &'static Icon, t:
         .px(10.4)
         .gap(10.4)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .child(icon(glyph, 18.0).color(glyph_color))
         .child(line(label, 14.1, weight, color).grow(1.0))
         .children(badge)
@@ -120,7 +120,7 @@ fn nav_link(s: &State, route: Route, key: &'static str, glyph: &'static Icon, t:
 }
 
 fn nav_label(key: &str, t: &Theme) -> El {
-    line(tr(key).to_uppercase(), 10.9, BOLD, t.faint)
+    line(tr(key), 11.5, SEMIBOLD, t.faint)
         .px(10.4)
         .pt(12.0)
         .pb(5.0)
@@ -138,14 +138,15 @@ fn account(s: &State, t: &Theme) -> El {
             .display_name
             .clone()
             .unwrap_or_else(|| login.clone());
-        let mut picture = el().size(28.0, 28.0).radius(14.0).fill(t.hover);
+        let mut picture = el().size(28.0, 28.0).radius(14.0).center().fill(t.border);
         let avatar = session
             .profile_image_url
             .as_deref()
             .and_then(|url| s.images.small(url, 28.0));
-        if let Some(image) = avatar {
-            picture = picture.pixels_fit(image.pixels(), rune::SurfaceFit::Fill);
-        }
+        picture = match avatar {
+            Some(image) => picture.pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
+            None => picture.child(initial(&name, 28.0, t)),
+        };
         return frame.child(
             row()
                 .key("account")
@@ -158,7 +159,7 @@ fn account(s: &State, t: &Theme) -> El {
                 .padding(6.4)
                 .gap(9.6)
                 .center_y()
-                .radius(4.0)
+                .radius(RADIUS)
                 .hover_fill(t.nav_hover)
                 .child(picture)
                 .child(
@@ -211,7 +212,7 @@ pub fn login(s: &State, t: &Theme) -> El {
             s.auth
                 .error
                 .as_deref()
-                .map(|error| paragraph(error, 12.0, t.danger)),
+                .map(|error| paragraph(error, 12.0, t.danger_text)),
         )
         .child(
             button("login", tr("common:login"), Look::Primary, t)

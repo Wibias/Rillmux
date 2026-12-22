@@ -14,8 +14,8 @@ use crate::{format, icons, languages};
 
 /// Start loading the next page this far before the end.
 const LOAD_AHEAD: f32 = 600.0;
-const GAME_MIN: f32 = 104.0;
-const GAME_GAP: (f32, f32) = (9.6, 13.6);
+const GAME_MIN: f32 = 128.0;
+const GAME_GAP: (f32, f32) = (14.0, 14.0);
 const LANGUAGES: &str = "languages";
 
 /// Width a page's content can fill.
@@ -274,8 +274,8 @@ pub fn game_streams(s: &State, name: &str, cx: &Cx<State>, t: &Theme, layer: &mu
 pub fn game_card(s: &State, game: &Game, width: f32, t: &Theme) -> El {
     let mut art = el()
         .size(width, width * 4.0 / 3.0)
-        .radius(4.0)
-        .fill(t.elevated);
+        .radius(RADIUS)
+        .fill(t.sunken);
     if let Some(image) = s.images.get(&box_art(&game.box_art_url)) {
         art = art.pixels_fit(image.pixels(), SurfaceFit::Fill);
     }
@@ -309,7 +309,7 @@ pub fn game_card(s: &State, game: &Game, width: f32, t: &Theme) -> El {
         .gap(3.0)
         .hover_group()
         .child(art.border(1.0, t.border).group_border(t.accent_line))
-        .child(stream::two_lines(&game.name, 11.8, SEMIBOLD, t.text).mt(3.0))
+        .child(stream::two_lines(&game.name, 12.8, SEMIBOLD, t.text).mt(3.0))
         .children(viewers)
         .on_press(move |s: &mut State| s.go(route.clone()))
 }
@@ -319,7 +319,7 @@ pub fn game_layout(width: f32) -> (usize, f32, f32) {
     let columns = columns(width, GAME_MIN, GAME_GAP.0);
     let card = (width - GAME_GAP.0 * (columns - 1) as f32) / columns as f32;
     // Art, two lines of name, and the viewer count.
-    (columns, card, card * 4.0 / 3.0 + 54.0 + GAME_GAP.1)
+    (columns, card, card * 4.0 / 3.0 + 57.0 + GAME_GAP.1)
 }
 
 pub fn game_row(s: &State, games: &[Game], card: f32, height: f32, t: &Theme) -> El {

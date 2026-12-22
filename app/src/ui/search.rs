@@ -25,7 +25,7 @@ fn submit(s: &mut State, _: &mut Tx) {
 fn channel_result(s: &State, channel: &Channel, t: &Theme) -> El {
     let mut thumb = el()
         .size(108.0, 108.0 * 9.0 / 16.0)
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.sunken);
     if let Some(image) = s.images.small(&channel.thumbnail_url, 108.0) {
         thumb = thumb.pixels_fit(image.pixels(), SurfaceFit::Fit);
@@ -36,7 +36,12 @@ fn channel_result(s: &State, channel: &Channel, t: &Theme) -> El {
         &channel.display_name
     };
     let status = if channel.is_live {
-        line(tr("routes:liveBadge").to_uppercase(), 11.0, BOLD, t.danger)
+        line(
+            tr("routes:liveBadge").to_uppercase(),
+            11.0,
+            BOLD,
+            t.danger_text,
+        )
     } else {
         line(tr("routes:teamOffline"), 11.0, REGULAR, t.faint)
     };
@@ -53,7 +58,7 @@ fn channel_result(s: &State, channel: &Channel, t: &Theme) -> El {
         .padding(8.0)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .hover_fill(t.hover)
         .border(1.0, t.border)

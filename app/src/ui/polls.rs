@@ -29,7 +29,7 @@ fn choice(id: &str, title: &str, detail: String, chosen: bool, off: bool, t: &Th
         .px(10.0)
         .gap(10.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(fill)
         .border(1.0, border)
         .child(line(title, 13.0, MEDIUM, t.text).grow(1.0))
@@ -128,7 +128,7 @@ fn stake(s: &State, t: &Theme) -> El {
                 .h(32.0)
                 .px(9.0)
                 .center_y()
-                .radius(4.0)
+                .radius(RADIUS)
                 .fill(t.sunken)
                 .border(1.0, t.border)
                 .child(input),
@@ -197,13 +197,13 @@ fn card(s: &State, t: &Theme) -> Option<El> {
         (None, None) => return None,
     };
     let error = s.polls.error.as_deref();
-    Some(card.children(error.map(|error| paragraph(error, 12.0, t.danger).role("alert"))))
+    Some(card.children(error.map(|error| paragraph(error, 12.0, t.danger_text).role("alert"))))
 }
 
 fn frame(t: &Theme) -> El {
     col()
         .padding(12.0)
-        .radius(8.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.accent_line)
 }

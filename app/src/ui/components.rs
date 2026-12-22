@@ -12,6 +12,11 @@ pub const MEDIUM: u16 = 500;
 pub const SEMIBOLD: u16 = 600;
 pub const BOLD: u16 = 700;
 
+/// Corners of controls, rows, and pictures.
+pub const RADIUS: f32 = 8.0;
+/// Corners of boxes that hold those.
+pub const CARD: f32 = 10.0;
+
 pub const NAV_WIDTH: f32 = 232.0;
 pub const PAGE_X: f32 = 18.4;
 /// Room for the scrollbar beside a list.
@@ -58,6 +63,8 @@ pub fn paragraph(content: impl Into<String>, size: f32, color: Color) -> El {
 pub enum Look {
     Primary,
     Secondary,
+    /// Ends something that runs.
+    Stop,
 }
 
 /// Focusable box that behaves as a button. Callers add `.on_press(…)`.
@@ -72,7 +79,7 @@ fn button_box(key: impl Into<String>, label: impl Into<String>, t: &Theme) -> El
         .focus_ring(2.0, 1.0, t.accent_light)
         .center()
         .shrink()
-        .radius(4.0)
+        .radius(RADIUS)
 }
 
 pub fn button(key: impl Into<String>, label: &str, look: Look, t: &Theme) -> El {
@@ -80,10 +87,16 @@ pub fn button(key: impl Into<String>, label: &str, look: Look, t: &Theme) -> El 
     let (base, color) = match look {
         Look::Primary => (base.fill(t.accent).hover_fill(t.accent_hover), Color::WHITE),
         Look::Secondary => (
-            base.fill(t.elevated)
-                .hover_fill(t.hover)
+            base.fill(t.control)
+                .hover_fill(t.control_hover)
                 .border(1.0, t.border),
             t.text,
+        ),
+        Look::Stop => (
+            base.fill(t.control.mix(t.danger, 0.05))
+                .hover_fill(t.control.mix(t.danger, 0.16))
+                .border(1.0, t.border.mix(t.danger, 0.16)),
+            t.danger_text,
         ),
     };
     base.child(line(label, 13.0, SEMIBOLD, color).a11y_hidden())
@@ -101,12 +114,16 @@ pub fn icon_button(
     let (fill, border, color) = if active {
         (t.accent_soft, t.accent_line, t.accent_light)
     } else {
-        (t.elevated, t.border, t.muted)
+        (t.control, t.border, t.muted)
     };
     button_box(key, label, t)
         .size(size, size)
         .fill(fill)
-        .hover_fill(if active { t.accent_soft } else { t.hover })
+        .hover_fill(if active {
+            t.accent_soft
+        } else {
+            t.control_hover
+        })
         .border(1.0, border)
         .help(label.to_owned())
         .child(icon(glyph, 18.0).color(color))
@@ -130,7 +147,7 @@ pub fn field(
         .px(12.0)
         .gap(8.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.elevated)
         .border(1.0, t.border)
         .hover_border(t.border_strong);
@@ -155,6 +172,10 @@ pub fn field(
     frame
 }
 
+pub fn page_title(title: &str, t: &Theme) -> El {
+    line(title, 21.0, BOLD, t.text).role("heading")
+}
+
 /// 60px strip at the top of a page: title, what it is, and its actions.
 pub fn subbar(title: &str, lede: &str, t: &Theme, actions: Vec<El>) -> El {
     let title = row()
@@ -162,7 +183,7 @@ pub fn subbar(title: &str, lede: &str, t: &Theme, actions: Vec<El>) -> El {
         .min_w(0.0)
         .gap(12.0)
         .items_baseline()
-        .child(line(title, 26.4, 300, t.text).role("heading"))
+        .child(page_title(title, t))
         .child(line(lede, 13.1, REGULAR, t.muted).shrink());
     head(title, t).children(actions)
 }
@@ -207,7 +228,7 @@ pub fn empty(title: &str, body: &str, t: &Theme, action: Option<El>) -> El {
         .padding(24.0)
         .gap(8.0)
         .items_start()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
         .child(line(title, 15.0, SEMIBOLD, t.text))
@@ -224,9 +245,9 @@ pub fn error_panel(message: &str, detail: Option<&str>, t: &Theme) -> El {
         .py(9.6)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
-        .fill(t.elevated.mix(t.danger, 0.09))
-        .border(1.0, t.border.mix(t.danger, 0.45))
+        .radius(RADIUS)
+        .fill(t.danger_soft)
+        .border(1.0, t.danger_line)
         .child(
             col()
                 .grow(1.0)
@@ -249,14 +270,17 @@ pub fn avatar(s: &State, login: &str, name: &str, size: f32, t: &Theme) -> El {
         .size(size, size)
         .radius(size / 2.0)
         .center()
-        .fill(t.hover);
+        .fill(t.border);
     match image {
         Some(image) => base.pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
-        None => {
-            let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
-            base.child(line(initial, size * 0.42, BOLD, t.muted))
-        }
+        None => base.child(initial(name, size, t)),
     }
+}
+
+/// First letter of a name, until its picture of `size` points is there.
+pub fn initial(name: &str, size: f32, t: &Theme) -> El {
+    let letter: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
+    line(letter, size * 0.42, BOLD, t.muted)
 }
 
 /// Anchored panel under the button `anchor`, closed by a click outside or Escape.
@@ -265,7 +289,7 @@ pub fn popover(anchor: &'static str, width: f32, t: &Theme, content: El) -> El {
         .key(format!("{anchor}-panel"))
         .w(width)
         .padding(12.0)
-        .radius(6.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border_strong)
         .anchored_fit(anchor, rune::Side::Bottom, rune::Align::End, 6.0)
@@ -300,7 +324,7 @@ pub fn check_row(key: impl Into<String>, label: &str, on: bool, t: &Theme) -> El
         .min_h(32.0)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .child(line(label, 13.0, MEDIUM, t.text).grow(1.0).a11y_hidden())
         .child(track)
 }

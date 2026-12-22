@@ -1012,6 +1012,56 @@
       "disposition": "KEEP_JUSTIFIED",
       "reason": "Retain separate member actions and channel links. The shared menu supports keyboard dismissal here too.",
       "evidenceRef": "release0528-controls.log"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-035",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "HIGH",
+      "symptom": "The logo is a dark tile with six white bars; its small play mark disappears at 16-32 px and the tile disappears on dark surfaces.",
+      "acceptance": "The mark is recognisable at 16 px on dark and light surfaces and every icon file comes from one vector source.",
+      "evidenceRef": "render: before/followed-pins.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-036",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "The category on a stream card is cut to two letters because it shares a line with viewers and uptime.",
+      "acceptance": "At 1280x880 the category has a line of its own; viewers and uptime stay visible on the card.",
+      "evidenceRef": "render: before/followed-pins.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-037",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "Stop is the filled accent button in every row, so ending a stream looks like the main action.",
+      "acceptance": "Stop is not accent-filled and is told apart from Mute and Chat.",
+      "evidenceRef": "render: before/watching.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-038",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "Secondary buttons on cards have the fill of the card and read as outlined text.",
+      "acceptance": "Buttons have a fill of their own that differs from the page and from cards in the dark theme.",
+      "evidenceRef": "render: before/about.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-039",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "Page titles are thin (300) next to bold navigation, and corner radii and section labels are inconsistent.",
+      "acceptance": "One bold page title style, two named radii, and no uppercase section labels.",
+      "evidenceRef": "render: before/sheet.png (1280x880, 2026-12-22)"
     }
   ]
 }

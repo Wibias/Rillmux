@@ -339,7 +339,8 @@ fn channels(count: usize) -> Vec<Channel> {
 }
 
 pub fn followed(s: &mut State) {
-    s.settings.theme = ThemeMode::Dark;
+    // `--theme dark|light` picks.
+    s.settings.theme = ThemeMode::System;
     s.auth.loading = false;
     s.auth.session = Some(AuthSession {
         logged_in: true,

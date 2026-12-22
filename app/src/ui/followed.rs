@@ -153,7 +153,7 @@ fn pin_card(s: &State, item: &Stream, width: f32, t: &Theme) -> El {
         .padding(6.4)
         .gap(8.8)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
         .hover_group()
@@ -325,7 +325,7 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
     let title = row()
         .gap(12.0)
         .items_baseline()
-        .child(line(tr("routes:followedTitle"), 26.4, 300, t.text).role("heading"))
+        .child(page_title(tr("routes:followedTitle"), t))
         .children((cx.window_size().0 >= LEDE_MIN).then(|| line(lede, 13.1, REGULAR, t.muted)));
     let bar = head(title, t).children(s.auth.logged_in().then(|| toolbar(s, t)));
     let page = col().w_full().h_full().child(bar);

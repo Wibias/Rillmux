@@ -1,4 +1,4 @@
-//! Colours of `src/styles/global.css`, for both schemes.
+//! Colours of the interface, for both schemes.
 
 use rune::Color;
 
@@ -10,6 +10,9 @@ pub struct Theme {
     pub elevated: Color,
     pub hover: Color,
     pub sunken: Color,
+    /// Buttons: stands out on the page and on a card.
+    pub control: Color,
+    pub control_hover: Color,
     pub nav_bg: Color,
     pub nav_hover: Color,
     pub nav_active: Color,
@@ -24,7 +27,12 @@ pub struct Theme {
     pub accent_light: Color,
     pub accent_soft: Color,
     pub accent_line: Color,
+    /// Behind white text. As text, use `danger_text`.
     pub danger: Color,
+    pub danger_text: Color,
+    /// Fill and border of a warning.
+    pub danger_soft: Color,
+    pub danger_line: Color,
     pub success: Color,
 }
 
@@ -39,57 +47,66 @@ impl Theme {
     }
 
     fn dark() -> Self {
-        let accent = Color::srgb(0x9147ff);
-        let border = Color::srgb(0x2c2c2c);
-        let text = Color::srgb(0xefeff1);
+        let accent = Color::srgb(0x7a3cf0);
+        let border = Color::srgb(0x2b2738);
         Self {
-            bg: Color::srgb(0x181818),
-            elevated: Color::srgb(0x202020),
-            hover: Color::srgb(0x262626),
-            sunken: Color::srgb(0x101010),
-            nav_bg: Color::srgb(0x101010),
-            nav_hover: Color::WHITE.alpha(0.06),
-            nav_active: accent.alpha(0.22),
+            bg: Color::srgb(0x16141d),
+            elevated: Color::srgb(0x1e1b28),
+            hover: Color::srgb(0x292537),
+            sunken: Color::srgb(0x100e15),
+            control: Color::srgb(0x282436),
+            control_hover: Color::srgb(0x343047),
+            nav_bg: Color::srgb(0x110f17),
+            nav_hover: Color::WHITE.alpha(0.05),
+            nav_active: accent.alpha(0.28),
             border,
-            border_strong: Color::srgb(0x3c3c3c),
-            topbar: Color::srgb(0x181818),
-            text,
-            muted: text.alpha(0.62),
-            faint: text.alpha(0.52),
+            border_strong: Color::srgb(0x423c55),
+            topbar: Color::srgb(0x110f17),
+            text: Color::srgb(0xf1eff6),
+            muted: Color::srgb(0xa8a3b8),
+            faint: Color::srgb(0x928ca2),
             accent,
-            accent_hover: Color::srgb(0x772ce8),
-            accent_light: Color::srgb(0xbf94ff),
-            accent_soft: accent.alpha(0.16),
-            accent_line: border.mix(accent, 0.58),
-            danger: Color::srgb(0xe91916),
+            accent_hover: Color::srgb(0x8a52f5),
+            accent_light: Color::srgb(0xb79bff),
+            accent_soft: accent.alpha(0.24),
+            accent_line: border.mix(accent, 0.7),
+            danger: Color::srgb(0xe02f3c),
+            danger_text: Color::srgb(0xff8a8f),
+            danger_soft: Color::srgb(0x371c29),
+            danger_line: Color::srgb(0x74303f),
             success: Color::srgb(0x3dd68c),
         }
     }
 
     fn light() -> Self {
-        let accent = Color::srgb(0x9147ff);
-        let border = Color::srgb(0xd5d8de);
+        let accent = Color::srgb(0x7a3cf0);
+        let border = Color::srgb(0xdcd8e6);
         Self {
-            bg: Color::srgb(0xeef0f3),
+            bg: Color::srgb(0xf6f4fa),
             elevated: Color::WHITE,
-            hover: Color::srgb(0xe6e8ec),
-            sunken: Color::srgb(0xe4e6ea),
-            nav_bg: Color::srgb(0xe8eaee),
-            nav_hover: Color::srgb(0x0e0e10).alpha(0.05),
-            nav_active: accent.alpha(0.12),
+            hover: Color::srgb(0xeeebf5),
+            sunken: Color::srgb(0xf0ecf6),
+            control: Color::WHITE,
+            control_hover: Color::srgb(0xeeebf5),
+            nav_bg: Color::srgb(0xefecf6),
+            nav_hover: Color::srgb(0x16121f).alpha(0.05),
+            nav_active: accent.alpha(0.13),
             border,
-            border_strong: Color::srgb(0xb9bec8),
-            topbar: Color::WHITE,
-            text: Color::srgb(0x0e0e10),
-            muted: Color::srgb(0x53535f),
-            faint: Color::srgb(0x62626e),
+            border_strong: Color::srgb(0xbdb6cc),
+            topbar: Color::srgb(0xefecf6),
+            text: Color::srgb(0x16121f),
+            muted: Color::srgb(0x575066),
+            faint: Color::srgb(0x655e75),
             accent,
-            accent_hover: Color::srgb(0x772ce8),
-            accent_light: Color::srgb(0x5c16c5),
-            accent_soft: accent.alpha(0.16),
+            accent_hover: Color::srgb(0x672bd8),
+            accent_light: Color::srgb(0x5b21c9),
+            accent_soft: accent.alpha(0.13),
             accent_line: border.mix(accent, 0.58),
-            danger: Color::srgb(0xd32f2f),
-            success: Color::srgb(0x1f8a4c),
+            danger: Color::srgb(0xd42836),
+            danger_text: Color::srgb(0xb51d2a),
+            danger_soft: Color::srgb(0xfdecee),
+            danger_line: Color::srgb(0xeba9b0),
+            success: Color::srgb(0x187443),
         }
     }
 }

@@ -13,6 +13,8 @@ use crate::twitch::{thumbnail, Stream};
 use crate::{format, icons, watching};
 
 const PREVIEW: (u32, u32) = (440, 248);
+/// Height of the viewers and time on a preview.
+const STATS: f32 = 19.0;
 
 pub fn name(stream: &Stream) -> &str {
     if stream.user_name.is_empty() {
@@ -99,7 +101,7 @@ fn more_button(stream: &Stream, scope: &str, t: &Theme) -> El {
         .cursor(Cursor::Pointer)
         .size(28.0, 28.0)
         .center()
-        .radius(4.0)
+        .radius(RADIUS)
         .hover_fill(t.hover)
         .child(icon(&icons::MORE, 18.0).color(t.muted))
         .on_press(move |s: &mut State, tx: &mut Tx| {
@@ -120,7 +122,7 @@ pub fn preview(s: &State, stream: &Stream, scope: &str, width: f32, play: f32, t
         .cursor(Cursor::Pointer)
         .focus_ring(2.0, 1.0, t.accent_light)
         .size(width, width * 9.0 / 16.0)
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.sunken)
         .center();
     if let Some(image) = s.images.get(&url) {
@@ -143,13 +145,13 @@ pub fn preview(s: &State, stream: &Stream, scope: &str, width: f32, play: f32, t
         .on_press(move |s: &mut State| watching::watch(s, stream.clone()))
 }
 
-fn live_badge(t: &Theme) -> El {
+pub fn live_badge(t: &Theme) -> El {
     row()
         .absolute(6.4, 6.4)
         .h(16.0)
         .px(5.6)
         .center()
-        .radius(3.0)
+        .radius(5.0)
         .fill(t.danger)
         .child(line(
             tr("routes:liveBadge").to_uppercase(),
@@ -157,6 +159,26 @@ fn live_badge(t: &Theme) -> El {
             800,
             Color::WHITE,
         ))
+}
+
+/// Viewers and time live, along the lower edge of a preview.
+fn stats(s: &State, stream: &Stream, width: f32) -> El {
+    let chip = |content: String| {
+        row()
+            .h(STATS)
+            .px(6.0)
+            .center()
+            .radius(5.0)
+            .fill(Color::BLACK.alpha(0.74))
+            .child(line(content, 11.2, SEMIBOLD, Color::WHITE))
+    };
+    let viewers = format::viewers(stream.viewer_count);
+    row()
+        .absolute(6.4, width * 9.0 / 16.0 - STATS - 6.4)
+        .w(width - 12.8)
+        .justify_between()
+        .child(chip(tf("routes:gamesViewers", &[("viewers", &viewers)])))
+        .child(chip(format::uptime(&stream.started_at, s.now)))
 }
 
 fn name_link(s: &State, stream: &Stream, scope: &str, size: f32, t: &Theme) -> El {
@@ -180,18 +202,6 @@ fn name_link(s: &State, stream: &Stream, scope: &str, size: f32, t: &Theme) -> E
 }
 
 pub fn card(s: &State, stream: &Stream, scope: &str, width: f32, t: &Theme) -> El {
-    let viewers = format::viewers(stream.viewer_count);
-    let uptime = format::uptime(&stream.started_at, s.now);
-    let vars = [
-        ("viewers", viewers.as_str()),
-        ("uptime", &uptime),
-        ("game", &stream.game_name),
-    ];
-    let meta = if stream.game_name.is_empty() {
-        tf("routes:streamViewersUptime", &vars)
-    } else {
-        tf("routes:streamViewersUptimeGame", &vars)
-    };
     let menu_stream = stream.clone();
     col()
         .key(format!("{scope}-card-{}", stream.id))
@@ -202,8 +212,10 @@ pub fn card(s: &State, stream: &Stream, scope: &str, width: f32, t: &Theme) -> E
             open_menu(s, &menu_stream, MenuAt::Pointer(press), tx);
         })
         .child(
-            el().child(preview(s, stream, scope, width, 44.0, t))
-                .child(live_badge(t)),
+            // Inside the preview, so a click on them also starts the stream.
+            preview(s, stream, scope, width, 44.0, t)
+                .child(live_badge(t))
+                .child(stats(s, stream, width)),
         )
         .child(
             row()
@@ -220,7 +232,7 @@ pub fn card(s: &State, stream: &Stream, scope: &str, width: f32, t: &Theme) -> E
                         .items_start()
                         .child(name_link(s, stream, scope, 14.7, t))
                         .child(line(stream.title.as_str(), 12.8, REGULAR, t.text).w_full())
-                        .child(line(meta, 12.0, REGULAR, t.muted).w_full()),
+                        .child(line(stream.game_name.as_str(), 12.5, REGULAR, t.muted).w_full()),
                 )
                 .child(more_button(stream, scope, t)),
         )
@@ -247,7 +259,7 @@ fn list_cells(cells: [El; 6]) -> El {
 }
 
 pub fn list_head(t: &Theme) -> El {
-    let head = |key: &str| line(tr(key).to_uppercase(), 11.5, SEMIBOLD, t.muted);
+    let head = |key: &str| line(tr(key), 12.0, SEMIBOLD, t.muted);
     list_cells([
         head("routes:streamColStreamer"),
         head("routes:streamColTitle"),
@@ -341,7 +353,7 @@ pub fn skeleton(width: f32, t: &Theme) -> El {
             row().gap(COLUMN_GAP).children(
                 chunk
                     .iter()
-                    .map(|_| el().size(card_width, 168.0).radius(4.0).fill(t.elevated)),
+                    .map(|_| el().size(card_width, 168.0).radius(RADIUS).fill(t.elevated)),
             )
         }))
 }

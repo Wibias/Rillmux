@@ -113,7 +113,7 @@ fn update(s: &State, t: &Theme) -> Option<El> {
             t.muted,
         )),
         Phase::Installing => Some((tr("common:updateInstalling").into(), Some(100), t.muted)),
-        Phase::Failed => Some((tr("common:updateFailed").into(), None, t.danger)),
+        Phase::Failed => Some((tr("common:updateFailed").into(), None, t.danger_text)),
         _ => None,
     };
     let progress = progress.map(|(label, percent, color)| {

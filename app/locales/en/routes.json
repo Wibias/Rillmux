@@ -33,7 +33,6 @@
   "pinnedShow": "Show pinned favourites",
   "pinnedHide": "Hide pinned favourites",
   "streamViewersUptime": "{{viewers}} viewers • {{uptime}}",
-  "streamViewersUptimeGame": "{{viewers}} viewers • {{uptime}} • {{game}}",
   "streamMoreFor": "More actions for {{channel}}",
   "streamWatch": "Watch {{channel}}",
   "streamChatOn": "Enable chat for channel",

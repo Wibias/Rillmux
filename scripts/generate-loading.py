@@ -12,8 +12,8 @@ ICON = ROOT / "assets" / "app-icon-source.png"
 OUT = ROOT / "app" / "assets" / "loading.png"
 
 W, H = 1600, 900
-BG = (20, 20, 20, 255)          # --bg-sunken / near-black app chrome
-ACCENT = (145, 71, 255, 255)    # --accent
+BG = (16, 14, 21, 255)          # Theme::sunken, dark
+ACCENT = (122, 60, 240, 255)    # Theme::accent
 
 img = Image.new("RGBA", (W, H), BG)
 
@@ -25,12 +25,8 @@ gd.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(*ACCENT[:3], 46))
 glow = glow.filter(ImageFilter.GaussianBlur(120))
 img.alpha_composite(glow)
 
-# centered app icon; round the corners ourselves (source corners are black)
+# centered app icon
 icon = Image.open(ICON).convert("RGBA").resize((224, 224), Image.LANCZOS)
-mask = Image.new("L", icon.size, 0)
-md = ImageDraw.Draw(mask)
-md.rounded_rectangle([0, 0, icon.size[0], icon.size[1]], radius=52, fill=255)
-icon.putalpha(mask)
 img.alpha_composite(icon, (cx - 112, cy - 112))
 
 OUT.parent.mkdir(parents=True, exist_ok=True)

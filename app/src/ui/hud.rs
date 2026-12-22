@@ -44,8 +44,8 @@ fn chip(s: &State, login: &str, hud: &Hud, area: Area, t: &Theme) -> El {
         .gap(7.0)
         .center()
         .radius(area[3] / 2.0)
-        .fill(Color::srgb(0x181818))
-        .border(1.0, Color::srgb(0x3c3c3c))
+        .fill(t.bg)
+        .border(1.0, t.border_strong)
         .child(line("◆", 13.0, BOLD, t.accent_light).shrink())
         .children(name)
         .child(line(format::thousands(balance), 13.5, SEMIBOLD, t.text).shrink())
@@ -112,7 +112,7 @@ fn prompt(login: &str, reward: &ChannelPointsReward, hud: &Hud, t: &Theme) -> El
                 .h(32.0)
                 .px(9.0)
                 .center_y()
-                .radius(4.0)
+                .radius(RADIUS)
                 .fill(t.sunken)
                 .border(1.0, t.border)
                 .child(input),
@@ -175,7 +175,7 @@ fn reward(
         .py(6.0)
         .gap(9.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .hover_fill(t.hover)
         .child(picture)
         .child(
@@ -190,7 +190,7 @@ fn reward(
         .on_press(move |s: &mut State| hud::pick(s, &owner, &id));
     col()
         .w_full()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(if picked { t.sunken } else { Color::TRANSPARENT })
         .child(head)
         .children((picked && why.is_none()).then(|| prompt(login, reward, hud, t)))
@@ -213,9 +213,9 @@ fn catalog(s: &State, login: &str, hud: &Hud, area: Area, t: &Theme) -> El {
         .key("catalog")
         .role("dialog")
         .label(tf("common:pointsHudCatalogTitle", &[("channel", login)]))
-        .radius(8.0)
-        .fill(Color::srgb(0x181818))
-        .border(1.0, Color::srgb(0x3c3c3c))
+        .radius(CARD)
+        .fill(t.bg)
+        .border(1.0, t.border_strong)
         .child(
             line(
                 tf("common:pointsHudCatalogTitle", &[("channel", login)]),
@@ -228,7 +228,7 @@ fn catalog(s: &State, login: &str, hud: &Hud, area: Area, t: &Theme) -> El {
             .py(9.0),
         )
         .children(hud.error.as_deref().map(|error| {
-            paragraph(error, 12.0, t.danger)
+            paragraph(error, 12.0, t.danger_text)
                 .role("alert")
                 .px(12.0)
                 .pb(6.0)

@@ -174,7 +174,6 @@ pub fn ensure(state: &mut State) {
     }
 }
 
-/// When a check for the tools started, and what it found.
 type Check = (Instant, DoctorReport);
 
 fn check(streamlink: &crate::settings::Streamlink) -> Check {

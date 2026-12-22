@@ -363,11 +363,11 @@ fn is_web_url(url: &str) -> bool {
     web && !url.contains(|c: char| c.is_whitespace() || "\"'<>".contains(c))
 }
 
-/// Resolve `**bold**` and `[label](url)`; anything else stays as written.
+/// Resolve `**bold**`, `[label](url)` and code marks; anything else stays as written.
 pub fn rich(source: &str) -> Rich {
     let mut out = Rich::default();
     let mut rest = source;
-    while let Some(at) = rest.find(['*', '[']) {
+    while let Some(at) = rest.find(['*', '[', '`']) {
         out.text.push_str(&rest[..at]);
         rest = &rest[at..];
         let start = out.text.len();
@@ -379,6 +379,12 @@ pub fn rich(source: &str) -> Rich {
                 continue;
             }
         }
+        let code = rest.strip_prefix('`').and_then(|r| r.split_once('`'));
+        if let Some((code, after)) = code.filter(|(code, _)| !code.is_empty()) {
+            out.text.push_str(code);
+            rest = after;
+            continue;
+        }
         let link = rest.strip_prefix('[').and_then(|r| r.split_once("]("));
         let link = link.and_then(|(label, r)| r.split_once(')').map(|(url, r)| (label, url, r)));
         if let Some((label, url, after)) =
@@ -389,7 +395,7 @@ pub fn rich(source: &str) -> Rich {
             rest = after;
             continue;
         }
-        // Both marks are one byte.
+        // Each mark is one byte.
         out.text.push_str(&rest[..1]);
         rest = &rest[1..];
     }
@@ -461,6 +467,7 @@ mod tests {
         assert_eq!(&notes.text[notes.bold[0].clone()], "Settings");
         assert_eq!(&notes.text[notes.links[0].0.clone()], "the docs");
         assert_eq!(notes.links.len(), 1);
+        assert_eq!(rich("the `.msi` * ` is").text, "the .msi * ` is");
         assert_eq!(
             blocks("## A\n\n### B\n- c\nd"),
             [

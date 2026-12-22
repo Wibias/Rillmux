@@ -49,7 +49,7 @@ pub fn prune_dead_sessions(state: &StreamingState) -> Result<bool, StreamError> 
         .inner
         .lock()
         .map_err(|_| StreamError::Message("streaming state poisoned".into()))?;
-    let mut remove: Vec<(String, String)> = Vec::new();
+    let mut remove: Vec<String> = Vec::new();
     for (id, session) in map.iter_mut() {
         let child_dead = match session.child.try_wait() {
             Ok(Some(_)) => true,
@@ -72,10 +72,6 @@ pub fn prune_dead_sessions(state: &StreamingState) -> Result<bool, StreamError> 
             .map(|t| Instant::now() < t)
             .unwrap_or(false);
         if in_offline_grace && !player_dead {
-            if child_dead {
-                session.info.running = false;
-                session.info.phase = "ended".into();
-            }
             continue;
         }
         // The window-title lookup is a heuristic and can produce false
@@ -97,47 +93,38 @@ pub fn prune_dead_sessions(state: &StreamingState) -> Result<bool, StreamError> 
             false
         };
         if child_dead || player_dead || mpv_gone {
-            session.info.running = false;
-            session.info.phase = "ended".into();
-            if session.info.status.is_empty() {
-                session.info.status = "Stopped".into();
-            }
-            remove.push((id.clone(), session.info.channel.clone()));
+            remove.push(id.clone());
         }
     }
     if remove.is_empty() {
         return Ok(false);
     }
-    for (id, channel) in &remove {
-        let mut keep_player = false;
-        if let Some(mut session) = map.remove(id) {
-            // Natural end: honor --player-no-close and leave a pre-launched
-            // player running (it becomes an unowned window of the user).
-            keep_player = session.player.as_ref().is_some_and(|p| p.no_close);
-            let _ = session.child.kill();
-            let _ = session.child.wait();
-            // Kill the whole tree (orphaned player included) via the job.
-            terminate_job(&mut session.job);
-            if keep_player {
-                session.player = None;
-            } else {
-                close_fast_player(&mut session.player, true);
-            }
-        }
-        if !keep_player {
-            close_player_windows_for_channel(channel);
+    let removed: Vec<_> = remove.iter().filter_map(|id| map.remove(id)).collect();
+    let remaining: Vec<String> = map
+        .values()
+        .map(|session| session.info.channel.to_ascii_lowercase())
+        .collect();
+    // Closing takes a while, so it must not hold the lock.
+    drop(map);
+    for mut session in removed {
+        // Natural end: honor --player-no-close and leave a pre-launched
+        // player running (it becomes an unowned window of the user).
+        let keep_player = session.player.as_ref().is_some_and(|p| p.no_close);
+        let _ = session.child.kill();
+        let _ = session.child.wait();
+        // Kill the whole tree (orphaned player included) via the job.
+        terminate_job(&mut session.job);
+        if keep_player {
+            session.player = None;
+        } else {
+            close_fast_player(&mut session.player, true);
+            close_player_windows_for_channel(&session.info.channel);
         }
     }
-    if map.is_empty() {
-        drop(map);
+    if remaining.is_empty() {
         close_owned_chatterino();
         crate::dock::clear_session();
     } else {
-        let remaining: Vec<String> = map
-            .values()
-            .map(|session| session.info.channel.to_ascii_lowercase())
-            .collect();
-        drop(map);
         crate::dock::drop_closed_channels(&remaining);
         relaunch_dock_chatterino(&remaining);
     }

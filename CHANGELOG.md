@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A finished Channel Points poll disappears right away. It could stay on screen for up to ten seconds and hide a new prediction.
 - Docked chat no longer opens twice when a chat launch finishes just as Rillmux is about to repeat it.
+- Closing Rillmux right after a stream ended no longer leaves it hanging in the background.
+- Closing a player window no longer counts as the stream going offline.
+- The raid countdown appears as soon as the streamer starts the raid. Rillmux used to miss it and only noticed the raid once it had left.
+- Polls and predictions update live, as Twitch sends them.
 
 ## [0.5.31] - 2026-12-20
 

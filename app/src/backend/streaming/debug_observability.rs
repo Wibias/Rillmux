@@ -14,7 +14,8 @@ pub fn debug_chatterino_windows(stage: &str) {
         fn IsWindowVisible(hwnd: *mut core::ffi::c_void) -> i32;
         fn IsIconic(hwnd: *mut core::ffi::c_void) -> i32;
         fn GetWindowRect(hwnd: *mut core::ffi::c_void, rect: *mut Rect) -> i32;
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
     }
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -63,7 +64,7 @@ pub fn debug_chatterino_windows(stage: &str) {
                 let visible = IsWindowVisible(hwnd) != 0;
                 let iconic = IsIconic(hwnd) != 0;
                 let mut title = [0u16; 512];
-                let title_len = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
+                let title_len = InternalGetWindowText(hwnd, title.as_mut_ptr(), title.len() as i32);
                 let split_match = title_len > 0
                     && chatterino_title_matches_channels(
                         &String::from_utf16_lossy(&title[..title_len as usize]),

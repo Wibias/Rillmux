@@ -35,12 +35,13 @@ async fn run_session(desired: &DesiredPresence, generation: u64) -> Result<(), S
     wait_for_authentication(&mut socket).await?;
     debug_credit("hermes.auth.ack", &format!("generation={generation}"));
 
+    let mut topics = Topics::new();
     let mut subscriptions = HashSet::new();
     let viewer_topic = format!("community-points-user-v1.{}", desired.viewer_id);
-    subscriptions.insert(send_subscription(&mut socket, &viewer_topic).await?);
+    subscriptions.insert(send_subscription(&mut socket, &mut topics, &viewer_topic).await?);
     for channel_id in &desired.channel_ids {
         let topic = format!("video-playback-by-id.{channel_id}");
-        subscriptions.insert(send_subscription(&mut socket, &topic).await?);
+        subscriptions.insert(send_subscription(&mut socket, &mut topics, &topic).await?);
     }
     debug_credit(
         "hermes.subscription.request",
@@ -49,7 +50,13 @@ async fn run_session(desired: &DesiredPresence, generation: u64) -> Result<(), S
             desired.channel_ids.len()
         ),
     );
-    wait_for_subscriptions(&mut socket, &mut subscriptions, &desired.logins_by_id).await?;
+    wait_for_subscriptions(
+        &mut socket,
+        &topics,
+        &mut subscriptions,
+        &desired.logins_by_id,
+    )
+    .await?;
     debug_credit(
         "hermes.subscription.ack",
         &format!(
@@ -73,8 +80,13 @@ async fn run_session(desired: &DesiredPresence, generation: u64) -> Result<(), S
             desired.channel_ids.len()
         ),
     );
-    if let Err(error) =
-        subscribe_poll_topics(&mut socket, &desired.channel_ids, &desired.logins_by_id).await
+    if let Err(error) = subscribe_poll_topics(
+        &mut socket,
+        &mut topics,
+        &desired.channel_ids,
+        &desired.logins_by_id,
+    )
+    .await
     {
         debug_poll(
             "poll.subscription.fallback",
@@ -92,8 +104,13 @@ async fn run_session(desired: &DesiredPresence, generation: u64) -> Result<(), S
             ),
         );
     }
-    if let Err(error) =
-        subscribe_raid_topics(&mut socket, &desired.channel_ids, &desired.logins_by_id).await
+    if let Err(error) = subscribe_raid_topics(
+        &mut socket,
+        &mut topics,
+        &desired.channel_ids,
+        &desired.logins_by_id,
+    )
+    .await
     {
         crate::diagnostics::log_event(
             crate::diagnostics::DebugCategory::Raids,
@@ -155,7 +172,7 @@ async fn run_session(desired: &DesiredPresence, generation: u64) -> Result<(), S
                                 );
                                 return Err("Hermes requested reconnect".into());
                             }
-                            if let Some((topic, message)) = pubsub_topic_and_message(&value) {
+                            if let Some((topic, message)) = pubsub_topic_and_message(&value, &topics) {
                                 let kind = topic_kind(&topic);
                                 if kind == "raid" {
                                     emit_raid_pubsub(&topic, &message, &desired.logins_by_id);

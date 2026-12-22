@@ -19,7 +19,8 @@ fn find_main_window_for_pid(pid: u32) -> Option<*mut core::ffi::c_void> {
         fn GetWindowThreadProcessId(hwnd: *mut core::ffi::c_void, pid: *mut u32) -> u32;
         fn GetWindowRect(hwnd: *mut core::ffi::c_void, rect: *mut WinRect) -> i32;
         fn GetWindowPlacement(hwnd: *mut core::ffi::c_void, place: *mut WindowPlacement) -> i32;
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
     }
     #[repr(C)]
     struct WindowPlacement {
@@ -41,7 +42,7 @@ fn find_main_window_for_pid(pid: u32) -> Option<*mut core::ffi::c_void> {
     }
     fn hwnd_title(hwnd: *mut core::ffi::c_void) -> String {
         let mut buf = [0u16; 512];
-        let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+        let n = unsafe { InternalGetWindowText(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
         if n <= 0 {
             return String::new();
         }
@@ -173,7 +174,8 @@ fn close_extra_chatterino_windows(pid: u32, keep: *mut core::ffi::c_void) {
         fn PostMessageW(hwnd: *mut core::ffi::c_void, msg: u32, w: usize, l: isize) -> i32;
         fn IsWindowVisible(hwnd: *mut core::ffi::c_void) -> i32;
         fn GetWindowRect(hwnd: *mut core::ffi::c_void, rect: *mut WinRect) -> i32;
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
     }
     const WM_CLOSE: u32 = 0x0010;
     let have_split = chatterino_pid_has_split_window(pid);
@@ -194,7 +196,7 @@ fn close_extra_chatterino_windows(pid: u32, keep: *mut core::ffi::c_void) {
             0
         };
         let mut buf = [0u16; 512];
-        let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+        let n = unsafe { InternalGetWindowText(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
         let title = if n > 0 {
             String::from_utf16_lossy(&buf[..n as usize])
         } else {
@@ -223,10 +225,11 @@ fn chatterino_pid_has_split_window(pid: u32) -> bool {
     }
     #[link(name = "user32")]
     unsafe extern "system" {
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
     }
     let mut buf = [0u16; 512];
-    let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+    let n = unsafe { InternalGetWindowText(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
     if n <= 0 {
         return false;
     }

@@ -29,21 +29,27 @@ async fn wait_for_authentication(socket: &mut HermesSocket) -> Result<(), String
     }
 }
 
-async fn send_subscription(socket: &mut HermesSocket, topic: &str) -> Result<String, String> {
+async fn send_subscription(
+    socket: &mut HermesSocket,
+    topics: &mut Topics,
+    topic: &str,
+) -> Result<String, String> {
     let subscription_id = random_id();
+    topics.insert(subscription_id.clone(), topic.to_owned());
     send_json(socket, subscription_request(&subscription_id, topic)).await?;
     Ok(subscription_id)
 }
 
 async fn wait_for_subscriptions(
     socket: &mut HermesSocket,
+    topics: &Topics,
     pending: &mut HashSet<String>,
     logins_by_id: &HashMap<String, String>,
 ) -> Result<(), String> {
     while !pending.is_empty() {
         let value = receive_json(socket).await?;
         if value.get("type").and_then(Value::as_str) != Some("subscribeResponse") {
-            if let Some((topic, message)) = pubsub_topic_and_message(&value) {
+            if let Some((topic, message)) = pubsub_topic_and_message(&value, topics) {
                 let kind = topic_kind(&topic);
                 if kind == "raid" {
                     emit_raid_pubsub(&topic, &message, logins_by_id);

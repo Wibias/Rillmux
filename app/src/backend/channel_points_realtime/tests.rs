@@ -47,10 +47,31 @@ mod tests {
                 }
             }
         });
-        let (topic, message) = pubsub_topic_and_message(&notification).expect("topic");
+        let (topic, message) =
+            pubsub_topic_and_message(&notification, &Topics::new()).expect("topic");
         assert_eq!(topic, "polls.123");
         assert_eq!(message["type"], "POLL_UPDATE");
         assert_eq!(message["data"]["poll"]["poll_id"], "p1");
+    }
+
+    #[test]
+    fn a_message_that_names_only_its_subscription_is_understood() {
+        let notification = json!({
+            "id": "msg-1",
+            "type": "notification",
+            "timestamp": "2026-12-22T07:47:00Z",
+            "notification": {
+                "subscription": { "id": "sub-1" },
+                "type": "pubsub",
+                "pubsub": "{\"type\":\"raid_update_v2\",\"raid\":{\"target_login\":\"b\"}}"
+            }
+        });
+        let topics = Topics::from([("sub-1".to_owned(), "raid.123".to_owned())]);
+        let (topic, message) = pubsub_topic_and_message(&notification, &topics).expect("topic");
+        assert_eq!(topic, "raid.123");
+        assert_eq!(message["type"], "raid_update_v2");
+        assert_eq!(message["raid"]["target_login"], "b");
+        assert!(pubsub_topic_and_message(&notification, &Topics::new()).is_none());
     }
 
     #[test]

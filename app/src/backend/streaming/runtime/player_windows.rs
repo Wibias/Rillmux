@@ -22,7 +22,8 @@ fn close_player_windows_for_channel_windows(channel: &str) {
             cb: unsafe extern "system" fn(*mut core::ffi::c_void, isize) -> i32,
             lparam: isize,
         ) -> i32;
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, lp: *mut u16, n: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, lp: *mut u16, n: i32) -> i32;
         fn GetWindowThreadProcessId(hwnd: *mut core::ffi::c_void, pid: *mut u32) -> u32;
         fn IsWindowVisible(hwnd: *mut core::ffi::c_void) -> i32;
         fn PostMessageW(hwnd: *mut core::ffi::c_void, msg: u32, w: usize, l: isize) -> i32;
@@ -48,7 +49,7 @@ fn close_player_windows_for_channel_windows(channel: &str) {
             return 1;
         }
         let mut buf = [0u16; 512];
-        let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        let n = InternalGetWindowText(hwnd, buf.as_mut_ptr(), buf.len() as i32);
         if n <= 0 {
             return 1;
         }

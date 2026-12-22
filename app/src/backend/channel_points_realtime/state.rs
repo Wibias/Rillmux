@@ -22,6 +22,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
 
+/// Topics by subscription id: Twitch names only the id in its messages.
+type Topics = HashMap<String, String>;
 type HermesSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

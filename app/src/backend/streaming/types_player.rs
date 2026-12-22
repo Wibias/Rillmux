@@ -487,6 +487,30 @@ fn mpv_cached_lead(pipe: &str) -> Option<f64> {
 }
 
 const OFFLINE_GOODBYE_SECS: u64 = 5;
+/// Closing the player window ends Streamlink too, up to 0.3 s before mpv is gone.
+const PLAYER_EXIT_GRACE: Duration = Duration::from_millis(500);
+
+/// Whether the player goes away by itself, which means the user closed it.
+fn player_is_closing(state: &StreamingState, id: &str) -> bool {
+    let deadline = Instant::now() + PLAYER_EXIT_GRACE;
+    loop {
+        if let Ok(mut map) = state.inner.lock() {
+            let Some(session) = map.get_mut(id) else {
+                return true;
+            };
+            let Some(player) = session.player.as_mut() else {
+                return false;
+            };
+            if !matches!(player.child.try_wait(), Ok(None)) {
+                return true;
+            }
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+}
 
 /// After a natural stream end: swap to the loading art, show an offline OSD,
 /// wait a few seconds, then tear the session down.
@@ -497,11 +521,21 @@ fn begin_offline_goodbye(
     channel: String,
     pipe: String,
 ) {
-    let status = format!("The streamer {channel} went offline");
     if let Ok(mut map) = state.inner.lock() {
         if let Some(session) = map.get_mut(&id) {
             session.offline_until =
                 Some(Instant::now() + Duration::from_secs(OFFLINE_GOODBYE_SECS + 3));
+        }
+    }
+    if player_is_closing(&state, &id) {
+        if let Ok(true) = prune_dead_sessions(&state) {
+            let _ = app.emit("stream-sessions-changed", ());
+        }
+        return;
+    }
+    let status = format!("The streamer {channel} went offline");
+    if let Ok(mut map) = state.inner.lock() {
+        if let Some(session) = map.get_mut(&id) {
             session.info.running = false;
             session.info.ready = false;
             session.info.phase = "ended".into();
@@ -545,20 +579,18 @@ fn begin_offline_goodbye(
         );
         thread::sleep(Duration::from_secs(OFFLINE_GOODBYE_SECS));
 
-        // Teardown: player first, then drop the session record.
-        close_session_player(&state, &id, true);
-        let empty = if let Ok(mut map) = state.inner.lock() {
-            if let Some(mut session) = map.remove(&id) {
-                let _ = session.child.kill();
-                let _ = session.child.wait();
-                terminate_job(&mut session.job);
-                close_fast_player(&mut session.player, false);
-                close_player_windows_for_channel(&channel);
-            }
-            map.is_empty()
-        } else {
-            false
+        // Closing takes a while, so it must not hold the lock.
+        let (session, empty) = match state.inner.lock() {
+            Ok(mut map) => (map.remove(&id), map.is_empty()),
+            Err(_) => (None, false),
         };
+        if let Some(mut session) = session {
+            close_fast_player(&mut session.player, true);
+            let _ = session.child.kill();
+            let _ = session.child.wait();
+            terminate_job(&mut session.job);
+            close_player_windows_for_channel(&channel);
+        }
         if empty {
             close_owned_chatterino();
             crate::dock::clear_session();

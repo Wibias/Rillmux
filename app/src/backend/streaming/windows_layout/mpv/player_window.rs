@@ -123,7 +123,8 @@ fn find_window_by_title(needle: &str, exact_preferred: bool) -> Option<*mut core
         fn IsWindowVisible(hwnd: *mut core::ffi::c_void) -> i32;
         fn IsIconic(hwnd: *mut core::ffi::c_void) -> i32;
         fn GetWindow(hwnd: *mut core::ffi::c_void, cmd: u32) -> *mut core::ffi::c_void;
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, lp: *mut u16, n: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, lp: *mut u16, n: i32) -> i32;
         fn GetWindowRect(hwnd: *mut core::ffi::c_void, rect: *mut WinRect) -> i32;
         fn GetWindowPlacement(hwnd: *mut core::ffi::c_void, place: *mut WindowPlacement) -> i32;
     }
@@ -157,7 +158,7 @@ fn find_window_by_title(needle: &str, exact_preferred: bool) -> Option<*mut core
             return 1;
         }
         let mut buf = [0u16; 512];
-        let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        let n = InternalGetWindowText(hwnd, buf.as_mut_ptr(), buf.len() as i32);
         if n <= 0 {
             return 1;
         }

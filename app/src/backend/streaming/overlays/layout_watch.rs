@@ -152,10 +152,11 @@ unsafe extern "system" fn on_player_layout_win_event(
 fn hwnd_window_title(hwnd: *mut core::ffi::c_void) -> String {
     #[link(name = "user32")]
     unsafe extern "system" {
-        fn GetWindowTextW(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
+        // Unlike `GetWindowTextW` it never waits for the thread of one of our windows.
+        fn InternalGetWindowText(hwnd: *mut core::ffi::c_void, buf: *mut u16, max: i32) -> i32;
     }
     let mut buf = [0u16; 512];
-    let n = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+    let n = unsafe { InternalGetWindowText(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
     if n > 0 {
         String::from_utf16_lossy(&buf[..n as usize])
     } else {

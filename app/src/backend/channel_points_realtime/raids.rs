@@ -92,20 +92,21 @@ fn parse_raid_pubsub(
 
 async fn subscribe_poll_topics(
     socket: &mut HermesSocket,
+    topics: &mut Topics,
     channel_ids: &[String],
     logins_by_id: &HashMap<String, String>,
 ) -> Result<(), String> {
     let mut subscriptions = HashSet::new();
     for channel_id in channel_ids {
         let topic = format!("polls.{channel_id}");
-        subscriptions.insert(send_subscription(socket, &topic).await?);
+        subscriptions.insert(send_subscription(socket, topics, &topic).await?);
         let predictions = format!("predictions-channel-v1.{channel_id}");
-        subscriptions.insert(send_subscription(socket, &predictions).await?);
+        subscriptions.insert(send_subscription(socket, topics, &predictions).await?);
     }
 
     tokio::time::timeout(
         Duration::from_secs(3),
-        wait_for_subscriptions(socket, &mut subscriptions, logins_by_id),
+        wait_for_subscriptions(socket, topics, &mut subscriptions, logins_by_id),
     )
     .await
     .map_err(|_| "Hermes poll/prediction subscription confirmation timed out".to_string())?
@@ -113,18 +114,19 @@ async fn subscribe_poll_topics(
 
 async fn subscribe_raid_topics(
     socket: &mut HermesSocket,
+    topics: &mut Topics,
     channel_ids: &[String],
     logins_by_id: &HashMap<String, String>,
 ) -> Result<(), String> {
     let mut subscriptions = HashSet::new();
     for channel_id in channel_ids {
         let raid = format!("raid.{channel_id}");
-        subscriptions.insert(send_subscription(socket, &raid).await?);
+        subscriptions.insert(send_subscription(socket, topics, &raid).await?);
     }
 
     tokio::time::timeout(
         Duration::from_secs(3),
-        wait_for_subscriptions(socket, &mut subscriptions, logins_by_id),
+        wait_for_subscriptions(socket, topics, &mut subscriptions, logins_by_id),
     )
     .await
     .map_err(|_| "Hermes raid subscription confirmation timed out".to_string())?
@@ -137,7 +139,21 @@ fn json_value(value: &Value) -> Value {
     }
 }
 
-fn pubsub_topic_and_message(value: &Value) -> Option<(String, Value)> {
+fn pubsub_topic_and_message(value: &Value, topics: &Topics) -> Option<(String, Value)> {
+    if let (Some(pubsub), Some(topic)) = (
+        value.pointer("/notification/pubsub"),
+        value
+            .pointer("/notification/subscription/id")
+            .and_then(Value::as_str)
+            .and_then(|id| topics.get(id)),
+    ) {
+        return Some((topic.clone(), json_value(pubsub)));
+    }
+    enveloped_topic_and_message(value)
+}
+
+/// A message in the older envelope, which names its topic.
+fn enveloped_topic_and_message(value: &Value) -> Option<(String, Value)> {
     if value.get("type").and_then(Value::as_str) == Some("MESSAGE") {
         let topic = value.pointer("/data/topic")?.as_str()?.to_string();
         let message = value
@@ -147,7 +163,7 @@ fn pubsub_topic_and_message(value: &Value) -> Option<(String, Value)> {
         return Some((topic, message));
     }
     if let Some(pubsub) = value.pointer("/notification/pubsub") {
-        return pubsub_topic_and_message(&json_value(pubsub)).or_else(|| {
+        return enveloped_topic_and_message(&json_value(pubsub)).or_else(|| {
             let topic = json_value(pubsub)
                 .get("topic")
                 .and_then(Value::as_str)
@@ -160,7 +176,7 @@ fn pubsub_topic_and_message(value: &Value) -> Option<(String, Value)> {
         });
     }
     if let Some(data) = value.pointer("/notification/data") {
-        return pubsub_topic_and_message(data).or_else(|| {
+        return enveloped_topic_and_message(data).or_else(|| {
             let topic = data.get("topic").and_then(Value::as_str)?.to_string();
             let message = data
                 .get("message")

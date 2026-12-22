@@ -20,11 +20,12 @@ pub fn reset_shared_client() {
     *client_slot().lock().unwrap_or_else(|e| e.into_inner()) = build_client();
 }
 
+/// The error comes back without its address, which is long and is shown to the user.
 pub fn reset_on_transport(err: reqwest::Error) -> reqwest::Error {
     if is_transient(&err) && err.status().is_none() {
         reset_shared_client();
     }
-    err
+    err.without_url()
 }
 
 pub fn is_transient(err: &reqwest::Error) -> bool {
@@ -53,6 +54,13 @@ fn build_client() -> reqwest::Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn errors_shown_to_the_user_have_no_address() {
+        let sent = build_client().get("http://127.0.0.1:1/long").send().await;
+        let text = reset_on_transport(sent.unwrap_err()).to_string();
+        assert_eq!(text, "error sending request");
+    }
 
     #[tokio::test]
     async fn connect_failure_is_transient() {

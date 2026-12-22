@@ -20,7 +20,7 @@ fn stream_and_window_lifecycle_is_instrumented() {
         "IsWindow",
         "GetWindowRect",
         "GetLastError",
-        "GetWindowTextW",
+        "InternalGetWindowText",
         "IsWindowVisible",
         "IsIconic",
         "split_match=",

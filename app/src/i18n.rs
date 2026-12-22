@@ -74,9 +74,9 @@ mod tests {
     fn fills_placeholders_without_expanding_the_values() {
         let text = tf(
             "routes:streamViewersUptime",
-            &[("viewers", "1.2K"), ("uptime", "{{viewers}}")],
+            &[("viewers", "{{uptime}}"), ("uptime", "{{viewers}}")],
         );
-        assert_eq!(text, "1.2K viewers • {{viewers}}");
+        assert_eq!(text, "{{uptime}} viewers • {{viewers}}");
     }
 
     #[test]

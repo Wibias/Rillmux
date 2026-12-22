@@ -30,7 +30,10 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
         .child(
             line(watching::status_text(session), 12.0, REGULAR, color).help(session.status.clone()),
         )
-        .children(game.map(|game| line(format!("• {game}"), 12.0, REGULAR, t.muted)));
+        .children(game.map(|game| {
+            // The status is what the row is for; the game gives way first.
+            line(format!("• {game}"), 12.0, REGULAR, t.muted).shrink_by(1000.0)
+        }));
 
     let mut actions = row().gap(6.0).center_y();
     if let Some((index, count)) = place {

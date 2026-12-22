@@ -1062,6 +1062,236 @@
       "symptom": "Page titles are thin (300) next to bold navigation, and corner radii and section labels are inconsistent.",
       "acceptance": "One bold page title style, two named radii, and no uppercase section labels.",
       "evidenceRef": "render: before/sheet.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-001",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "List play buttons stay neutral; accent fill only on the navigation count.",
+      "evidenceRef": "rev/fd/followed-list.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-002",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Recomputed from theme.rs: every text colour is at least 4.5:1 on each surface it is used on, dark and light.",
+      "evidenceRef": "app/src/theme.rs"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-003",
+      "disposition": "RESOLVED",
+      "reason": "accessibility tree: 28x28 before, 40x40 after; other scenes pixel-identical",
+      "evidenceRef": "accessibility tree: 28x28 before, 40x40 after; other scenes pixel-identical"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-004",
+      "disposition": "UNVERIFIED",
+      "reason": "No scene shows Watching without streams; the source has a title, a text and one Browse button.",
+      "evidenceRef": "render: before-watching.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-006",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Cards show the avatar, or the initial until it is there, with name, title and category.",
+      "evidenceRef": "rev/fd/followed.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-013",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Interaction colours are typed fields of Theme; hover and selected states render in both themes.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-014",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Hover shows the play mark in the centre; LIVE, viewers and time stay readable.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-015",
+      "disposition": "RESOLVED",
+      "reason": "accessibility tree: 72.0 x 40.5; no badge in the list",
+      "evidenceRef": "accessibility tree: 72.0 x 40.5; no badge in the list"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-016",
+      "disposition": "UNVERIFIED",
+      "reason": "Scrollbars were not measured in this run.",
+      "evidenceRef": "render: docs/screenshots/design-refresh/multistream-after.jpg; live render: /multistream at 1264x791"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-017",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "A hovered row gets a neutral surface in dark and light.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-021",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "feed.rs and state.rs tests: no repeats, a repeated cursor ends the list, a background reply does not retry a failed page.",
+      "evidenceRef": "cargo test: feed, state"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-022",
+      "disposition": "UNVERIFIED",
+      "reason": "First-load notifications were not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/browse-log.json, firstFail.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-023",
+      "disposition": "UNVERIFIED",
+      "reason": "Search recovery and Escape were not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/nomatch.png, mature.png, ctrlK.png, filter.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-024",
+      "disposition": "UNVERIFIED",
+      "reason": "Opening the last list row was not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/listMedium.png, detail.png, states-full.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-025",
+      "disposition": "UNVERIFIED",
+      "reason": "The toolbar fits at 1024x700; reaching the last pinned channel was not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/pinList.png, lightPins.png, manyPins.png, compact.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-032",
+      "disposition": "UNVERIFIED",
+      "reason": "Play buttons in the list now name their channel; Escape and arrow keys in the menu were not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/menu.png, states-full.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-033",
+      "disposition": "UNVERIFIED",
+      "reason": "First-load failure and pending login were not compared in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/firstFail.png, empty.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-035",
+      "disposition": "RESOLVED",
+      "reason": "icon.ico at 16, 24, 32 px on dark, light and grey; logo.svg rendered at 1024 px matches app-icon-source.png (mean difference 0.06 of 255)",
+      "evidenceRef": "icon.ico at 16, 24, 32 px on dark, light and grey; logo.svg rendered at 1024 px matches app-icon-source.png (mean difference 0.06 of 255)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-036",
+      "disposition": "RESOLVED",
+      "reason": "followed scene, dark and light, 1280x880 and 1024x700",
+      "evidenceRef": "followed scene, dark and light, 1280x880 and 1024x700"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-037",
+      "disposition": "RESOLVED",
+      "reason": "watching and multistream scenes, dark and light",
+      "evidenceRef": "watching and multistream scenes, dark and light"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-038",
+      "disposition": "RESOLVED",
+      "reason": "control #282436 against page #16141d and card #1e1b28; about scene",
+      "evidenceRef": "control #282436 against page #16141d and card #1e1b28; about scene"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-039",
+      "disposition": "RESOLVED",
+      "reason": "all 37 scenes; dialogs keep 14 and small badges and checkboxes 5",
+      "evidenceRef": "all 37 scenes; dialogs keep 14 and small badges and checkboxes 5"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-040",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "HIGH",
+      "symptom": "At 1024x700 with chat open a row shows no channel name at all.",
+      "acceptance": "At 1024x700 every row shows its channel name.",
+      "evidenceRef": "render: watching (1024x700, 2026-12-22)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-040",
+      "disposition": "RESOLVED",
+      "reason": "watching scene at 1024x700",
+      "evidenceRef": "watching scene at 1024x700"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-041",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "At 1024x700 the short status \"Playing\" is cut to \"Pla...\" while the category still takes room.",
+      "acceptance": "The category gives way before the status is cut.",
+      "evidenceRef": "render: rev/small/watching.png (1024x700, 2026-12-22)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-041",
+      "disposition": "RESOLVED",
+      "reason": "watching scene at 1024x700 before and after",
+      "evidenceRef": "watching scene at 1024x700 before and after"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-042",
+      "route": "/",
+      "kind": "OTHER",
+      "priority": "HIGH",
+      "symptom": "Viewers and time on a stream card moved into the named preview button, so screen readers no longer read them.",
+      "acceptance": "The accessibility tree gives viewers and time for every card.",
+      "evidenceRef": "test: a_card_reads_out_the_numbers_on_its_preview fails on d3daca1"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-042",
+      "disposition": "RESOLVED",
+      "reason": "ui::stream test failed before and passes after; accessibility tree of the followed scene",
+      "evidenceRef": "ui::stream test failed before and passes after; accessibility tree of the followed scene"
     }
   ]
 }

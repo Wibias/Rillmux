@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Polls and predictions update live, as Twitch sends them.
 - Voting in a Channel Points poll uses the request Twitch accepts today. Twitch had turned down every vote.
 - **Watching** shows the channel of every stream in a small window too.
+- The three-dot menu on a stream is easier to hit.
 
 ## [0.5.31] - 2026-12-20
 

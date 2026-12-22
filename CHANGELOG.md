@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Pictures no longer stay blank for many seconds when one connection to Twitch stalls. Rillmux gives up on it quickly and loads them over another one.
-- **Streams no longer stop for a moment now and then.** Rillmux asks Twitch for new video every 2 seconds instead of every 6, so mpv does not run dry in between. mpv also starts with about 2 seconds in reserve, which can make a low latency stream start about a second later.
+- **Streams no longer stop for a moment now and then.** Rillmux asks Twitch for new video every 2 seconds instead of every 6, so mpv does not run dry in between. mpv also starts with about 2 seconds in reserve. With low latency it starts right away instead, and builds up the reserve once it runs dry.
 - **Enter in mpv reloads the stream again.** It used to end the stream and say that the streamer went offline.
 
 ## [0.6.0] - 2026-12-22

@@ -401,10 +401,18 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
 
     let channel = settings.channels.get(&login).cloned().unwrap_or_default();
     let player = channel.player_id.unwrap_or(settings.player.id);
+    let low_latency = channel.low_latency.unwrap_or(streaming.low_latency);
     let args = channel.player_custom_args.unwrap_or_else(|| {
         let extras = &settings.player.custom_args;
         if player == PlayerId::Mpv {
-            player_args::compose(&settings.player, extras, &login, &stream.title, beside_chat)
+            player_args::compose(
+                &settings.player,
+                extras,
+                &login,
+                &stream.title,
+                beside_chat,
+                low_latency,
+            )
         } else {
             extras.clone()
         }
@@ -425,7 +433,7 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         player_id: Some(player.as_str().into()),
         player_custom_path: Some(settings.player.custom_path.clone()),
         player_custom_args: Some(args),
-        low_latency: Some(channel.low_latency.unwrap_or(streaming.low_latency)),
+        low_latency: Some(low_latency),
         disable_ads: Some(channel.disable_ads.unwrap_or(streaming.disable_ads)),
         player_input: Some(settings.player.input.as_str().into()),
         webbrowser: Some(streaming.webbrowser),

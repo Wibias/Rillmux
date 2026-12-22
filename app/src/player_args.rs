@@ -43,6 +43,7 @@ pub fn compose(
     channel: &str,
     title: &str,
     beside_chat: bool,
+    low_latency: bool,
 ) -> String {
     let mpv = &player.mpv;
     let title = if title.is_empty() { channel } else { title };
@@ -68,19 +69,21 @@ pub fn compose(
     );
     add(mpv.loop_reload, &["--loop-playlist=inf", "--loop-file=inf"]);
     // Catch-up drains a forward buffer; without one there is no lag to measure.
-    // Playback starts with two seconds in reserve, and gets them back after it
-    // ran dry, so a short hiccup does not stop the picture.
-    // Without donate-buffer=no, mpv adds the unused forward buffer (150 MB) to
-    // the rewind limit.
+    // mpv builds up two seconds after it ran dry, so a short hiccup does not
+    // stop the picture again. Without donate-buffer=no, mpv adds the unused
+    // forward buffer (150 MB) to the rewind limit.
+    let cached = mpv.cache_rewind || mpv.auto_catch_up;
     add(
-        mpv.cache_rewind || mpv.auto_catch_up,
+        cached,
         &[
             "--cache=yes",
-            "--cache-pause-initial=yes",
             "--cache-pause-wait=2",
             "--demuxer-donate-buffer=no",
         ],
     );
+    // Playback starts with that reserve too. With low latency Twitch has less
+    // video at hand, so the first picture would come over a second later.
+    add(cached && !low_latency, &["--cache-pause-initial=yes"]);
     if mpv.cache_rewind {
         // The backend moves the buffer to the disk once it can watch its size.
         let rewind = match player.rewind_store() {
@@ -125,20 +128,23 @@ mod tests {
     fn default_arguments() {
         let player = Settings::default().player;
         assert_eq!(
-            compose(&player, " --mute=yes ", "a", "Hi", false),
+            compose(&player, " --mute=yes ", "a", "Hi", false, false),
             "--force-window=yes --keep-open=no --hwdec=auto --no-border --no-keepaspect-window \
              --window-maximized=yes --loop-playlist=inf --loop-file=inf --cache=yes \
-             --cache-pause-initial=yes --cache-pause-wait=2 --demuxer-donate-buffer=no --demuxer-max-back-bytes=60M \
+             --cache-pause-wait=2 --demuxer-donate-buffer=no --cache-pause-initial=yes --demuxer-max-back-bytes=60M \
              --volume-max=100 --volume=100 \
              --title=\"a-hi\" --force-media-title=\"a-hi\" --mute=yes"
         );
-        assert!(compose(&player, "", "a", "", true).contains("--geometry=82%x100%+0+0"));
+        assert!(compose(&player, "", "a", "", true, false).contains("--geometry=82%x100%+0+0"));
+        let low_latency = compose(&player, "", "a", "", false, true);
+        assert!(!low_latency.contains("--cache-pause-initial"));
+        assert!(low_latency.contains("--cache-pause-wait=2"));
     }
 
     #[test]
     fn the_disk_starts_with_the_small_buffer() {
         let mut player = Settings::default().player;
-        let args = |player: &Player| compose(player, "", "a", "", false);
+        let args = |player: &Player| compose(player, "", "a", "", false, false);
         player.mpv.rewind = Rewind::Five;
         assert!(args(&player).contains("--demuxer-max-back-bytes=300M"));
         assert_eq!(player.rewind_disk_bytes(), None);

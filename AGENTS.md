@@ -18,7 +18,7 @@
 - Rillmux is a Windows-only Tauri + React Twitch/Streamlink desktop client (repo `Wibias/Rillmux`, identifier `com.wibias.rillmux`).
 - The main window is frameless; caption buttons come from `tauri-plugin-window-controls` (`#tbo-controls`). Production CSP is `style-src 'self'`, so overlay caption styles must live in bundled CSS; the plugin injects `--title-bar-height: 32px` on `:root` and 38px must be pinned on `body`, `.shell__titlebar`, and `#tbo-controls`.
 - Default window size is 1280×880 (minimum 1024×700).
-- App version must stay in sync across `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
+- App version must stay in sync across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `rune-app/Cargo.toml`.
 - The Release workflow publishes on `v*` tag push or `workflow_dispatch` from `main`/`master`; dispatch from other branches builds artifacts only.
 - Twitch `MakePrediction` payload field is `prediction` (the user's bet, with nested `event`), not `predictionEvent`.
 - Hermes prediction topics should clear the overlay on `event-completed` / cancel types and on `event-updated` with RESOLVED or CANCELED statuses. Locked predictions stay visible for 5 seconds, then the overlay closes.

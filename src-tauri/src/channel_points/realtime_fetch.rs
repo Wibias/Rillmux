@@ -34,9 +34,7 @@ fn ingest_poll(channel_id: &str, message: &Value) -> bool {
         event_type.as_str(),
         "POLL_COMPLETE" | "POLL_ARCHIVE" | "POLL_TERMINATE"
     ) {
-        if let Ok(mut cache) = poll_cache().lock() {
-            cache.remove(channel_id);
-        }
+        clear_poll(channel_id);
         return true;
     }
     let poll_value = event.get("data").and_then(|data| data.get("poll"));
@@ -47,15 +45,28 @@ fn ingest_poll(channel_id: &str, message: &Value) -> bool {
         return false;
     };
     if poll.status != "ACTIVE" {
-        if let Ok(mut cache) = poll_cache().lock() {
-            cache.remove(channel_id);
-        }
+        clear_poll(channel_id);
         return true;
     }
     if let Ok(mut cache) = poll_cache().lock() {
         cache.insert(channel_id.to_string(), poll);
     }
     true
+}
+
+/// The poll is over. Snapshots fall back to the channel's last context, so it
+/// must not live on there either.
+fn clear_poll(channel_id: &str) {
+    if let Ok(mut cache) = poll_cache().lock() {
+        cache.remove(channel_id);
+    }
+    if let Ok(mut contexts) = last_contexts().lock() {
+        for context in contexts.values_mut() {
+            if context.channel_id == channel_id {
+                context.poll = None;
+            }
+        }
+    }
 }
 
 fn ingest_prediction(channel_id: &str, message: &Value) -> bool {

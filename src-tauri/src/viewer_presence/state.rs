@@ -1,5 +1,6 @@
 // Presence types, shared worker state, and status/diagnostic reporting.
 
+use crate::host::{AppHandle, Emitter};
 use reqwest::header::{ACCEPT, AUTHORIZATION, RANGE, REFERER, USER_AGENT};
 use reqwest::{Response, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -8,7 +9,6 @@ use std::error::Error as _;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use crate::host::{AppHandle, Emitter};
 use thiserror::Error;
 use url::Url;
 

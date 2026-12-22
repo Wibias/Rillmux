@@ -238,7 +238,7 @@ pub fn snapshot(
     }
 }
 
-fn poll() -> ChannelPointsPoll {
+pub fn poll() -> ChannelPointsPoll {
     let choice = |id: &str, votes: u64| ChannelPointsPollChoice {
         id: id.into(),
         title: format!("Option {id}"),

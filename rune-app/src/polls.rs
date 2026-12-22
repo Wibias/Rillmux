@@ -71,8 +71,12 @@ impl Polls {
     }
 
     fn receive(&mut self, snapshot: &ChannelPointsSnapshot) {
+        let countdown = |poll: &ChannelPointsPoll| (poll.id.clone(), poll.remaining_seconds);
+        // The backend repeats what Twitch last pushed; the countdown goes on.
+        if self.poll.as_ref().map(countdown) != snapshot.poll.as_ref().map(countdown) {
+            self.received = Some(Instant::now());
+        }
         self.poll.clone_from(&snapshot.poll);
-        self.received = Some(Instant::now());
         self.prediction.clone_from(&snapshot.prediction);
         if let (Some(prediction), Some(placed)) = (&mut self.prediction, &self.placed) {
             let known = prediction.predicted_outcome_id.as_ref();
@@ -361,6 +365,24 @@ mod tests {
         snapshot.prediction = Some(scenes::prediction("other", "ACTIVE"));
         polls.receive(&snapshot);
         assert_eq!(polls.prediction().unwrap().predicted_outcome_id, None);
+    }
+
+    #[test]
+    fn a_repeated_poll_does_not_restart_its_countdown() {
+        let mut snapshot = scenes::snapshot("a", 1000, Vec::new());
+        let mut poll = scenes::poll();
+        poll.remaining_seconds = Some(30);
+        snapshot.poll = Some(poll);
+        let mut polls = Polls::default();
+        polls.receive(&snapshot);
+        let earlier = Instant::now().checked_sub(Duration::from_secs(10));
+        polls.received = earlier;
+        polls.receive(&snapshot);
+        assert_eq!(polls.received, earlier);
+        // Twitch sent a new time.
+        snapshot.poll.as_mut().unwrap().remaining_seconds = Some(25);
+        polls.receive(&snapshot);
+        assert_ne!(polls.received, earlier);
     }
 
     #[test]

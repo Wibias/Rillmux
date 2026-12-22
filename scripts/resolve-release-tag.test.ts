@@ -8,6 +8,7 @@ const versions = {
   packageVersion: "0.5.0",
   tauriVersion: "0.5.0",
   cargoVersion: "0.5.0",
+  runeVersion: "0.5.0",
 };
 
 describe("parseCargoPackageVersion", () => {
@@ -108,5 +109,17 @@ describe("resolveReleaseTag", () => {
         eventName: "workflow_dispatch",
       }),
     ).toThrow(/package\.json.*Cargo\.toml/);
+  });
+
+  it("rejects a Rune app that was left behind", () => {
+    expect(() =>
+      resolveReleaseTag({
+        ...versions,
+        runeVersion: "0.4.0",
+        githubRef: "refs/heads/main",
+        githubRefName: "main",
+        eventName: "workflow_dispatch",
+      }),
+    ).toThrow(/package\.json.*rune-app/);
   });
 });

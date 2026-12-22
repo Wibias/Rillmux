@@ -338,6 +338,28 @@ fn cached_snapshot_merges_pubsub_into_last_context() {
 }
 
 #[test]
+fn an_ended_poll_leaves_the_last_context_too() {
+    let poll = json!({
+        "id": "poll-89",
+        "status": "ACTIVE",
+        "choices": [{ "id": "a", "title": "A" }]
+    });
+    remember_context(
+        "endedpoll",
+        &ContextState {
+            channel_id: "89".into(),
+            balance: 1,
+            claim_id: None,
+            poll: parse_poll_value(&poll),
+            rewards: vec![],
+        },
+    );
+    assert!(cached_snapshot("endedpoll").unwrap().poll.is_some());
+    ingest_pubsub("polls.89", &json!({ "type": "POLL_COMPLETE" }));
+    assert!(cached_snapshot("endedpoll").unwrap().poll.is_none());
+}
+
+#[test]
 fn parses_community_points_vote_settings() {
     let body = json!({
         "data": {

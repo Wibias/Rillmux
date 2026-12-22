@@ -46,7 +46,8 @@ fn keep_inside(outer: OverlayRect, rect: OverlayRect, pad: i32) -> OverlayRect {
 }
 
 /// The chip at its saved offset, or at the default spot: the top edge, left of
-/// the caption buttons. `width` is what its text needs, in logical pixels.
+/// the caption buttons. It never covers those. `width` is what its text needs,
+/// in logical pixels.
 pub fn chip(place: &Place, offset: Option<HudOffset>, width: f64) -> OverlayRect {
     let Place { player, .. } = *place;
     let (pad, inset) = (place.px(PAD), place.px(INSET));
@@ -59,18 +60,22 @@ pub fn chip(place: &Place, offset: Option<HudOffset>, width: f64) -> OverlayRect
         width,
         height,
     };
-    if let Some(offset) = offset {
-        let x = player.x + (offset.x * f64::from(player.width)).round() as i32;
-        let y = player.y + (offset.y * f64::from(player.height)).round() as i32;
-        return keep_inside(player, at(x, y), pad);
-    }
     let caption = place
         .caption
         .filter(|caption| overlay_rects_overlap(*caption, player));
     let right = caption.map_or(player.x + player.width, |caption| caption.x);
     let last = player.x + player.width - width - inset;
-    let x = (right - width - inset).min(last).max(player.x + inset);
-    keep_inside(player, at(x, player.y + inset), pad)
+    let beside = (right - width - inset).min(last).max(player.x + inset);
+    let Some(offset) = offset else {
+        return keep_inside(player, at(beside, player.y + inset), pad);
+    };
+    let x = player.x + (offset.x * f64::from(player.width)).round() as i32;
+    let y = player.y + (offset.y * f64::from(player.height)).round() as i32;
+    let chip = keep_inside(player, at(x, y), pad);
+    if caption.is_some_and(|caption| overlay_rects_overlap(caption, chip)) {
+        return OverlayRect { x: beside, ..chip };
+    }
+    chip
 }
 
 /// The offset that puts the chip where it is now.
@@ -180,6 +185,18 @@ mod tests {
             ..here
         };
         assert_eq!(chip(&moved, Some(offset), 120.0), rect(-960, 90, 120, 36));
+    }
+
+    #[test]
+    fn a_chip_dropped_on_the_caption_buttons_moves_beside_them() {
+        let here = place(Some(rect(1240, 50, 140, 32)));
+        let dropped = |x, y| {
+            let offset = offset_of(here.player, rect(x, y, 120, 36));
+            chip(&here, Some(offset), 120.0)
+        };
+        assert_eq!(dropped(1250, 58), rect(1104, 58, 120, 36));
+        // Below them it stays where it was put.
+        assert_eq!(dropped(1250, 90), rect(1250, 90, 120, 36));
     }
 
     #[test]

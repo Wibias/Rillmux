@@ -61,6 +61,13 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 Deep links: `stg://watch/<channel-login>`.
 
+### Rillmux Rune (preview)
+
+`Rillmux-Rune_…-setup.exe` in the same release is a second app with the same features, built on the native [Rune](https://github.com/anomalyco/rune) UI framework instead of a web view. It installs beside Rillmux and updates itself.
+
+- It starts with a copy of your Rillmux settings and keeps its own from then on. Logins are shared.
+- `stg://` links keep opening Rillmux if that is installed.
+
 ## Develop
 
 ```bash
@@ -79,16 +86,16 @@ Twitch Client ID for local builds: set `TWITCH_CLIENT_ID` / `VITE_TWITCH_CLIENT_
 
 ## Release (maintainers)
 
-Keep the version in sync in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` (currently **0.5.31**).
+Keep the version in sync in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `rune-app/Cargo.toml` (currently **0.5.31**).
 
-Pushes to `main` or `master` expect a PR with green CI (`frontend`, `rust`, and `react-doctor`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the frontend and rust checks again before building installers.
+Pushes to `main` or `master` expect a PR with green CI (`frontend`, `rust`, `rune`, and `react-doctor`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the frontend, rust, and rune checks again before building installers.
 
 ```bash
 git tag v0.5.31
 git push origin v0.5.31
 ```
 
-That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `tauri build` (NSIS + MSI + updater signatures) → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.
+That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `tauri build` (NSIS + MSI + updater signatures) → Rune app and its NSIS installer → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.
 
 You can also run the workflow by hand (**Actions → Release → Run workflow**). From `main` or `master` that creates tag `v{version}` (from `package.json`) and publishes the GitHub Release. From any other branch it only uploads artifacts.
 
@@ -103,7 +110,9 @@ You can also run the workflow by hand (**Actions → Release → Run workflow**)
 | `SENTRY_DSN` | Optional; Rust crash reporting |
 | `VITE_SENTRY_DSN` | Optional; same DSN for React |
 
-Updater public key lives in `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.
+Updater public key lives in `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, with a copy in `rune-app/src/updates.rs`. Rillmux reads `latest.json` from the release, Rillmux Rune reads `latest-rune.json`.
+
+To build the Rune installer locally, run `npm run tauri:build` once (it downloads NSIS) and `npm run streamlink:fetch`, then `cargo build --release --locked` in `rune-app` and `npm run rune:installer`.
 
 ### Optional: Windows Authenticode (SmartScreen)
 

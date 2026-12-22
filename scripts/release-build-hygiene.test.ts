@@ -82,6 +82,17 @@ describe("release build hygiene", () => {
     expect(source).toContain("src-tauri/target/release/bundle/latest.json");
   });
 
+  it("releases the Rune app with its own installer and update manifest", async () => {
+    const source = await readRepo(".github/workflows/release.yml");
+
+    expect(source).toContain("run: npm run rune:installer");
+    expect(source).toContain('generate-updater-manifest.mjs --rune "$TAG"');
+    expect(source).toContain("rune-app/target/release/bundle/latest-rune.json");
+    expect(source.slice(source.indexOf("- name: Publish GitHub Release"))).toContain(
+      "installers/**/latest*.json",
+    );
+  });
+
   it("attaches the installers from the nested bundle artifact", async () => {
     const source = await readRepo(".github/workflows/release.yml");
     const publishStep = source.slice(source.indexOf("- name: Publish GitHub Release"));

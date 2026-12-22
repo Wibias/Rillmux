@@ -157,6 +157,18 @@ pub fn field(
 
 /// 60px strip at the top of a page: title, what it is, and its actions.
 pub fn subbar(title: &str, lede: &str, t: &Theme, actions: Vec<El>) -> El {
+    let title = row()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(12.0)
+        .items_baseline()
+        .child(line(title, 26.4, 300, t.text).role("heading"))
+        .child(line(lede, 13.1, REGULAR, t.muted).shrink());
+    head(title, t).children(actions)
+}
+
+/// The bar at the top of a page.
+pub fn head(title: El, t: &Theme) -> El {
     row()
         .key("subbar")
         .w_full()
@@ -165,16 +177,7 @@ pub fn subbar(title: &str, lede: &str, t: &Theme, actions: Vec<El>) -> El {
         .gap(16.0)
         .center_y()
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-        .child(
-            row()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(12.0)
-                .items_baseline()
-                .child(line(title, 26.4, 300, t.text).role("heading"))
-                .child(line(lede, 13.1, REGULAR, t.muted).shrink()),
-        )
-        .children(actions)
+        .child(title)
 }
 
 /// Scrolling page body for content that is not a virtual list.

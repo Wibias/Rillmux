@@ -15,6 +15,10 @@ use crate::streaming::{OverlayRect, SharedStreaming};
 /// `src-tauri/`, whose `resources/` holds the Streamlink runtime in dev builds.
 pub const DEV_BACKEND_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src-tauri");
 
+/// The folder of the docked Chatterino's own profile. One per app, because both
+/// may be installed and running.
+pub const CHATTERINO_PROFILE: &str = "chatterino-dock-rune";
+
 /// The async runtime every backend future and Twitch request runs on.
 pub fn runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();

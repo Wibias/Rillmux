@@ -7,7 +7,10 @@
  * releases/latest/download/latest.json, so the release workflow must attach
  * this file to every published release.
  *
- * Usage: node scripts/generate-updater-manifest.mjs <tag> [owner/repo]
+ * The Rune app has its own installer, so it has its own manifest beside that
+ * one: latest-rune.json.
+ *
+ * Usage: node scripts/generate-updater-manifest.mjs [--rune] <tag> [owner/repo]
  *   tag        e.g. v0.1.0 (or 0.1.0)
  *   owner/repo defaults to $GITHUB_REPOSITORY, then Wibias/Rillmux
  */
@@ -16,16 +19,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const bundleDir = path.join(root, "src-tauri", "target", "release", "bundle");
+const args = process.argv.slice(2);
+const rune = args[0] === "--rune";
+if (rune) args.shift();
+const bundleDir = path.join(root, rune ? "rune-app" : "src-tauri", "target", "release", "bundle");
 
-const tag = process.argv[2];
+const tag = args[0];
 if (!tag) {
-  console.error("Usage: node scripts/generate-updater-manifest.mjs <tag> [owner/repo]");
+  console.error("Usage: node scripts/generate-updater-manifest.mjs [--rune] <tag> [owner/repo]");
   process.exit(1);
 }
 const version = tag.replace(/^v/, "");
 const repo =
-  process.argv[3] ?? process.env.GITHUB_REPOSITORY ?? "Wibias/Rillmux";
+  args[1] ?? process.env.GITHUB_REPOSITORY ?? "Wibias/Rillmux";
 
 /**
  * Extract the CHANGELOG.md section for this release (Keep a Changelog
@@ -104,7 +110,7 @@ const manifest = {
   },
 };
 
-const out = path.join(bundleDir, "latest.json");
+const out = path.join(bundleDir, rune ? "latest-rune.json" : "latest.json");
 await mkdir(bundleDir, { recursive: true });
 await writeFile(out, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 console.log(`Updater manifest written to ${out}`);

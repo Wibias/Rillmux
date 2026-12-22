@@ -12,6 +12,10 @@ use tauri::Manager;
 /// `src-tauri/`, whose `resources/` holds the Streamlink runtime in dev builds.
 pub const DEV_BACKEND_DIR: &str = env!("CARGO_MANIFEST_DIR");
 
+/// The folder of the docked Chatterino's own profile. One per app, because both
+/// may be installed and running.
+pub const CHATTERINO_PROFILE: &str = "chatterino-dock";
+
 /// Run a future on the shell's async runtime.
 pub fn spawn<F>(future: F)
 where

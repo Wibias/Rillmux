@@ -17,8 +17,8 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::AsRawHandle;
 
 use crate::branding::{PLAYER_WINDOW_PREFIX, PLAYER_WINDOW_PREFIX_LEGACY};
-use crate::host::{AppHandle, Emitter, HostExt, HostWindow};
 use crate::doctor::{find_chatterino_path, find_mpv_path, find_streamlink_path, which_on_path};
+use crate::host::{AppHandle, Emitter, HostExt, HostWindow};
 
 /// Cached tool paths so every `stream_start` does not re-walk PATH/fallbacks.
 type StreamlinkCacheEntry = (String, Option<String>, PathBuf, String);
@@ -171,7 +171,7 @@ fn chatterino_dock_appdata() -> PathBuf {
     let folder = if cfg!(debug_assertions) {
         "chatterino-dock-dev"
     } else {
-        "chatterino-dock"
+        crate::host::CHATTERINO_PROFILE
     };
     let base = crate::diagnostics::app_data_dir().join(folder);
     if cfg!(debug_assertions) {

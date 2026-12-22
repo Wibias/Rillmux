@@ -26,6 +26,7 @@ export function parseCargoPackageVersion(toml) {
  *   packageVersion: string,
  *   tauriVersion: string,
  *   cargoVersion: string,
+ *   runeVersion: string,
  *   githubRef: string,
  *   githubRefName: string,
  *   eventName: string,
@@ -37,6 +38,7 @@ export function resolveReleaseTag(input) {
     packageVersion,
     tauriVersion,
     cargoVersion,
+    runeVersion,
     githubRef,
     githubRefName,
     eventName,
@@ -49,6 +51,11 @@ export function resolveReleaseTag(input) {
   if (packageVersion !== cargoVersion) {
     throw new Error(
       `package.json version (${packageVersion}) does not match Cargo.toml (${cargoVersion}).`,
+    );
+  }
+  if (packageVersion !== runeVersion) {
+    throw new Error(
+      `package.json version (${packageVersion}) does not match rune-app/Cargo.toml (${runeVersion}).`,
     );
   }
 
@@ -73,13 +80,13 @@ function versionsFromRepo(root) {
   const tauri = JSON.parse(
     readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8"),
   );
-  const cargo = parseCargoPackageVersion(
-    readFileSync(path.join(root, "src-tauri", "Cargo.toml"), "utf8"),
-  );
+  const cargoVersion = (app) =>
+    parseCargoPackageVersion(readFileSync(path.join(root, app, "Cargo.toml"), "utf8"));
   return {
     packageVersion: pkg.version,
     tauriVersion: tauri.version,
-    cargoVersion: cargo,
+    cargoVersion: cargoVersion("src-tauri"),
+    runeVersion: cargoVersion("rune-app"),
   };
 }
 

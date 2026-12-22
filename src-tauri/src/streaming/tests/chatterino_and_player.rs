@@ -56,7 +56,7 @@ fn chatterino_dock_appdata_is_not_the_user_chatterino_folder() {
     } else {
         assert_eq!(
             dock.file_name().and_then(|name| name.to_str()),
-            Some("chatterino-dock")
+            Some(crate::host::CHATTERINO_PROFILE)
         );
     }
     assert!(!dock.ends_with("Chatterino2"));

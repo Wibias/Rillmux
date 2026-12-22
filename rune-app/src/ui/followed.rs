@@ -16,6 +16,8 @@ use crate::twitch::Stream;
 const FILTERS: &str = "followed-filters";
 const LIST: &str = "followed-list";
 pub const SEARCH: &str = "followed-search";
+/// Narrower windows need the subtitle's room for the search field.
+const LEDE_MIN: f32 = 1150.0;
 const PIN_MIN: f32 = 256.0;
 const PIN_ROW: f32 = 72.0;
 const PIN_GAP: f32 = 8.0;
@@ -88,7 +90,8 @@ fn toolbar(s: &State, t: &Theme) -> El {
         |_, _| {},
     );
     row()
-        .w_full()
+        .grow(1.0)
+        .min_w(0.0)
         .gap(8.8)
         .center_y()
         .child(search.grow(1.0).min_w(0.0))
@@ -317,12 +320,14 @@ fn no_match(s: &State, t: &Theme) -> El {
 }
 
 pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
-    let bar = subbar(
-        tr("routes:followedTitle"),
-        tr("routes:followedLede"),
-        t,
-        vec![],
-    );
+    // The toolbar shares the title's row, which leaves the list a row more.
+    let lede = tr("routes:followedLede");
+    let title = row()
+        .gap(12.0)
+        .items_baseline()
+        .child(line(tr("routes:followedTitle"), 26.4, 300, t.text).role("heading"))
+        .children((cx.window_size().0 >= LEDE_MIN).then(|| line(lede, 13.1, REGULAR, t.muted)));
+    let bar = head(title, t).children(s.auth.logged_in().then(|| toolbar(s, t)));
     let page = col().w_full().h_full().child(bar);
     if !s.auth.logged_in() {
         if s.auth.loading {
@@ -344,8 +349,7 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
         .min_h(0.0)
         .px(PAGE_X)
         .pt(15.2)
-        .pb(12.0)
-        .child(toolbar(s, t).mb(14.0));
+        .pb(12.0);
     if let Some(panel) = placeholder(feed, error, tr("routes:followedEmpty"), width, t) {
         return page.child(body.child(panel));
     }
@@ -380,7 +384,7 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
     // Before the first layout, assume everything but the toolbar is free.
     let height = cx
         .layout_size(LIST)
-        .map_or(page_height - 120.0, |size| size[1]);
+        .map_or(page_height - 68.0, |size| size[1]);
     let paging = paginate(
         rest.len(),
         s.followed_page,

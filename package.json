@@ -18,6 +18,7 @@
     "tauri:build": "tauri build",
     "streamlink:fetch": "node scripts/fetch-streamlink.mjs",
     "streamlink:verify": "node scripts/verify-streamlink-payload.mjs",
+    "rune:installer": "node scripts/build-rune-installer.mjs",
     "perf:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/measure-release-perf.ps1",
     "perf:baseline": "node scripts/perf-baseline.mjs",
     "perf:dock-ab": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/measure-dock-watchdog.ps1"

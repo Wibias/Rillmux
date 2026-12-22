@@ -1,5 +1,6 @@
 //! New releases: finding, checking, and installing them, and the changelog.
-//! Uses the Tauri app's `latest.json` and its signing key.
+//! Every release carries both apps, signed with one key; this one follows its
+//! own `latest-rune.json`.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -12,7 +13,8 @@ use crate::host::{self, AppHandle};
 use crate::state::State;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const MANIFEST: &str = "https://github.com/Wibias/Rillmux/releases/latest/download/latest.json";
+const MANIFEST: &str =
+    "https://github.com/Wibias/Rillmux/releases/latest/download/latest-rune.json";
 /// `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
 const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU5NDQ1N0MzMkM1M0MyQTUKUldTbHdsTXN3MWRFV2U2akl3bjVPUFJmVlFocnBNaWo1S25BekQ2MXJjVXJFN2ZzVWxmKzJGMlIK";
 const FIRST_CHECK: Duration = Duration::from_secs(4);
@@ -400,11 +402,15 @@ mod tests {
     }
 
     #[test]
-    fn the_key_is_the_one_the_tauri_app_uses() {
+    fn updates_come_from_the_tauri_apps_releases_and_key() {
         let config = include_str!("../../src-tauri/tauri.conf.json");
         let config: serde_json::Value = serde_json::from_str(config).unwrap();
         assert_eq!(config["plugins"]["updater"]["pubkey"], KEY);
-        assert_eq!(config["plugins"]["updater"]["endpoints"][0], MANIFEST);
+        let tauri = config["plugins"]["updater"]["endpoints"][0].as_str();
+        assert_eq!(
+            tauri.unwrap().replace("latest.json", "latest-rune.json"),
+            MANIFEST
+        );
     }
 
     #[test]

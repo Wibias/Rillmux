@@ -4,8 +4,13 @@
 /// What Streamlink's launcher does, except that the arguments come later. The
 /// written byte says that everything is loaded. Without Rillmux the input ends,
 /// and so does this.
-const WARM_START: &str = r#"
-import json, os, site, sys
+///
+/// Twitch often answers one of two equal questions seconds later than the
+/// other, so this asks for the stream twice and takes the first answer.
+/// Streamlink then checks every quality, one after the other. This asks for all
+/// of them at once, and again where an answer takes long.
+const WARM_START: &str = r##"
+import json, os, queue, site, sys, threading
 root = os.path.dirname(os.path.dirname(sys.executable))
 pkgs = os.path.join(root, "pkgs")
 sys.path.insert(0, pkgs)
@@ -14,12 +19,60 @@ os.environ["PYTHONPATH"] = pkgs + os.pathsep + os.environ.get("PYTHONPATH", "")
 os.environ["PATH"] += ";" + os.path.dirname(sys.executable)
 from streamlink_cli.main import main
 import streamlink.plugins.twitch
+from streamlink.session.http import HTTPSession
+from streamlink.stream.hls.hls import HLSStream
+
+def start(answers, run, *args, **options):
+    def work():
+        try:
+            answers.put((run(*args, **options), None))
+        except Exception as error:
+            answers.put((None, error))
+    threading.Thread(target=work, daemon=True).start()
+def ask(patience, run, *args, **options):
+    answers = queue.SimpleQueue()
+    start(answers, run, *args, **options)
+    try:
+        answer, error = answers.get(timeout=patience)
+    except queue.Empty:
+        start(answers, run, *args, **options)
+        answer, error = answers.get()
+        if error:
+            answer, error = answers.get()
+    if error:
+        raise error
+    return answer
+
+request = HTTPSession.request
+def request_twice(self, method, url, *args, **options):
+    if url == "https://gql.twitch.tv/gql":
+        return ask(0, request, self, method, url, *args, **options)
+    return request(self, method, url, *args, **options)
+HTTPSession.request = request_twice
+
+fetch = HLSStream._fetch_playlist.__func__
+qualities = {}
+def fetch_together(cls, session, url, **options):
+    if url in qualities:
+        answer, error = qualities.pop(url).get()
+        if error:
+            raise error
+        return answer
+    playlist = fetch(cls, session, url, **options)
+    if "#EXT-X-STREAM-INF" in playlist.text:
+        for line in playlist.text.splitlines():
+            if line.startswith("https://"):
+                qualities[line] = queue.SimpleQueue()
+                start(qualities[line], ask, 0.3, fetch, cls, session, line, **options)
+    return playlist
+HLSStream._fetch_playlist = classmethod(fetch_together)
+
 os.write(1, b"\n")
 line = sys.stdin.buffer.readline()
 if line:
     sys.argv = ["streamlink", *json.loads(line)]
     sys.exit(main())
-"#;
+"##;
 
 #[derive(Default)]
 struct WarmSlot {

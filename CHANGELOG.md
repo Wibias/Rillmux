@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Streams start faster**: rest the pointer on a stream and Rillmux already looks it up, so a click only has to play it. It keeps one stream ready at a time, for up to a minute, and downloads no video until you click. It also keeps one Streamlink loaded, which takes about 50 MB of memory. Turn both off with **Start streams faster** under **Settings → Streaming**.
+- **Streams start faster**: rest the pointer on a stream and Rillmux already looks it up, so a click only has to play it. It keeps one stream ready at a time, for up to a minute, and downloads no video until you click. It also keeps one Streamlink loaded, which takes about 50 MB of memory. That one asks Twitch twice and takes the faster answer, and checks all qualities at once. Turn both off with **Start streams faster** under **Settings → Streaming**.
 - **Multistream** shows the previews that Followed has already loaded, without loading them again.
 - **Streams in mpv need far less memory**: the graphics card decodes the video, and the rewind buffer takes about 60 MB per stream instead of growing to about 400 MB. That leaves about a minute to rewind.
 - **Choose how far you can rewind** under **Settings → Player**: 1 to 30 minutes in memory, with the memory each choice takes, or the last hours on the disk. A stream takes about 10 GB there, about 2.7 hours, or a limit you choose from 5 to 100 GB. Older video is deleted as the stream goes on. The disk needs **Player input** on Standard, and streams that use it close if Rillmux crashes. The button beside it works out how much disk space that needs.

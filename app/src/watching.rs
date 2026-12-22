@@ -20,6 +20,8 @@ use crate::viewer_presence::{self, ViewerPresenceTarget};
 const MAX_STREAMS: usize = 8;
 /// Players report ready in bursts; tile once after the last.
 const LAYOUT_DELAY: Duration = Duration::from_millis(100);
+/// A pointer that rests this long on a stream may be about to click it.
+const REST: Duration = Duration::from_millis(150);
 
 /// The Chatterino windows that should be open.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -50,6 +52,7 @@ pub struct Watching {
     pub slots: Vec<String>,
     pub error: Option<String>,
     pub active_chat: Option<String>,
+    pub hovered: Option<String>,
     /// Logins between the click and their session.
     pub starting: Vec<String>,
     sources: HashMap<String, Stream>,
@@ -398,15 +401,17 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
 
     let channel = settings.channels.get(&login).cloned().unwrap_or_default();
     let player = channel.player_id.unwrap_or(settings.player.id);
+    let low_latency = channel.low_latency.unwrap_or(streaming.low_latency);
     let args = channel.player_custom_args.unwrap_or_else(|| {
         let extras = &settings.player.custom_args;
         if player == PlayerId::Mpv {
             player_args::compose(
-                &settings.player.mpv,
+                &settings.player,
                 extras,
                 &login,
                 &stream.title,
                 beside_chat,
+                low_latency,
             )
         } else {
             extras.clone()
@@ -428,7 +433,7 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         player_id: Some(player.as_str().into()),
         player_custom_path: Some(settings.player.custom_path.clone()),
         player_custom_args: Some(args),
-        low_latency: Some(channel.low_latency.unwrap_or(streaming.low_latency)),
+        low_latency: Some(low_latency),
         disable_ads: Some(channel.disable_ads.unwrap_or(streaming.disable_ads)),
         player_input: Some(settings.player.input.as_str().into()),
         webbrowser: Some(streaming.webbrowser),
@@ -439,6 +444,7 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         retry_max: Some(0),
         player_no_close: Some(streaming.player_no_close),
         auto_catch_up: Some(mpv.auto_catch_up && player == PlayerId::Mpv),
+        rewind_disk_bytes: settings.player.rewind_disk_bytes(),
         volume_mode: Some(mpv.volume_mode.as_str().into()),
         volume_custom: Some(mpv.volume_custom),
         volume_max: Some(mpv.volume_boost),
@@ -448,6 +454,64 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         slot_count: Some(slots.len() as u32),
         layout: Some(streaming.multistream_layout.as_str().into()),
     }
+}
+
+pub fn keep_streamlink_warm(app: &AppHandle, settings: &Settings) {
+    use crate::host::HostExt;
+    let Some(streaming) = app.shared_streaming() else {
+        return;
+    };
+    let on = settings.streaming.prepare_streams;
+    let source = settings.streamlink.clone();
+    let revision = streaming.next_ahead_revision();
+    host::runtime().spawn_blocking(move || {
+        let program =
+            streaming::resolve_streamlink(source.source.as_str(), Some(&source.custom_path));
+        let program = program.ok().filter(|_| on).map(|(path, _)| path);
+        streaming::keep_warm(&streaming, revision, program);
+    });
+}
+
+pub fn hover(state: &mut State, stream: &Stream, over: bool) {
+    let login = stream.login();
+    let hovered = &mut state.watching.hovered;
+    if !over {
+        hovered.take_if(|known| *known == login);
+        return;
+    }
+    *hovered = Some(login.clone());
+    let Some(app) = state.app.clone() else { return };
+    let stream = stream.clone();
+    host::spawn(async move {
+        tokio::time::sleep(REST).await;
+        app.ui().update_if(move |state, _| {
+            if state.watching.hovered.as_ref() == Some(&login) {
+                prepare(state, &stream);
+            }
+            false
+        });
+    });
+}
+
+fn prepare(state: &State, stream: &Stream) {
+    let Some(app) = state.app.clone() else { return };
+    if !state.settings.streaming.prepare_streams
+        || state.watching.open_channels().contains(&stream.login())
+    {
+        return;
+    }
+    use crate::host::HostExt;
+    let Some(streaming) = app.shared_streaming() else {
+        return;
+    };
+    let request = launch_request(&state.settings, stream, &state.watching);
+    let revision = streaming.ahead_revision();
+    host::runtime().spawn_blocking(move || {
+        // The click reports what is wrong.
+        if let Err(error) = streaming::prepare_stream(&streaming, revision, &request) {
+            diagnostics::log_line(&format!("[prepare] {error}"));
+        }
+    });
 }
 
 pub fn watch(state: &mut State, stream: Stream) {

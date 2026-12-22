@@ -20,6 +20,7 @@ mod icons;
 mod images;
 mod languages;
 mod overlay_window;
+mod pictures;
 mod player_args;
 mod points;
 mod polls;
@@ -84,7 +85,7 @@ fn start_backend(app: &host::AppHandle, streaming: &streaming::SharedStreaming) 
     viewer_presence::init(app.clone());
     streaming::start_session_watchdog(app.clone(), streaming.clone());
     desktop::listen_for_clicks(app);
-    desktop::warm_streamlink();
+    host::runtime().spawn_blocking(pictures::remove_old);
     let ticking = app.clone();
     host::spawn(async move {
         loop {
@@ -107,6 +108,7 @@ fn stop_backend(state: &mut State, _: &mut Tx) {
     let Some(app) = &state.app else { return };
     channel_points_realtime::clear();
     if let Some(streaming) = app.shared_streaming() {
+        streaming::keep_warm(&streaming, streaming.next_ahead_revision(), None);
         let _ = streaming::stop_all(&streaming);
     }
     streaming::close_owned_chatterino();

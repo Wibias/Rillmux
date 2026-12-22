@@ -1726,6 +1726,26 @@
       "disposition": "RESOLVED",
       "reason": "followed-list and followed-detail scenes, both themes and 1024x700",
       "evidenceRef": "followed-list and followed-detail scenes, both themes and 1024x700"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-056",
+      "route": "/settings/*",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "The focus ring of a settings checkbox row touches the left edge of its checkbox, because the row has no inner space on that side.",
+      "acceptance": "With keyboard focus on a checkbox row, the ring keeps a visible gap to the checkbox on every settings tab, and the rows stay aligned with their neighbours.",
+      "evidenceRef": "render: settings-streaming, prepare-streams focused, dark, 1280x880, 2026-12-22"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-057",
+      "route": "/settings/player",
+      "kind": "WORKFLOW",
+      "priority": "LOW",
+      "symptom": "The answers of the disk calculator are radio buttons, but the arrow keys do not move between them; each answer is its own Tab stop.",
+      "acceptance": "Each question of the calculator is one Tab stop, and the arrow keys choose its answer.",
+      "evidenceRef": "Independent review of Settings > Player, 2026-12-22, finding 5"
     }
   ]
 }

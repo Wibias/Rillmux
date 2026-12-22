@@ -314,6 +314,13 @@ impl State {
                 raids: on.raids,
             });
         }
+        let ahead = |s: &Settings| (s.streaming.prepare_streams, s.streamlink.clone());
+        if before.is_none_or(|before| ahead(before) != ahead(settings)) {
+            watching::keep_streamlink_warm(app, settings);
+            if before.is_none() && !settings.streaming.prepare_streams {
+                desktop::warm_streamlink();
+            }
+        }
         // At startup, off must not undo `--debug`.
         let was = before.is_some_and(|before| before.gui.debug_mode);
         if was != gui.debug_mode {

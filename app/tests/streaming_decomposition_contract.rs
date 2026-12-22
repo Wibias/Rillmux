@@ -10,6 +10,7 @@ fn streaming_is_composed_from_ordered_focused_shards() {
     let expected = [
         "foundation.rs",
         "types_player.rs",
+        "rewind_disk.rs",
         "tools_process.rs",
         "dock.rs",
         "overlays.rs",

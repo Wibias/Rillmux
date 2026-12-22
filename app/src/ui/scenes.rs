@@ -11,7 +11,7 @@ use crate::feed::Feed;
 use crate::hud::Huds;
 use crate::polls::Polls;
 use crate::raids::Raids;
-use crate::settings::{FollowedView, OpenMode, ThemeMode};
+use crate::settings::{FollowedView, OpenMode, PlayerInput, RewindStore, ThemeMode};
 use crate::settings_form::{sync_drafts, Tab};
 use crate::state::{Route, State};
 use crate::streaming::StreamSession;
@@ -117,6 +117,16 @@ pub static ALL: &[Scene] = &[
     ("settings-player-help", |s| {
         settings(s, Tab::Player);
         s.open_panel = Some("player-help");
+    }),
+    ("settings-player-disk", |s| {
+        settings(s, Tab::Player);
+        s.settings.player.mpv.rewind_store = RewindStore::Disk;
+        s.open_panel = Some("disk-help");
+    }),
+    ("settings-player-input", |s| {
+        settings(s, Tab::Player);
+        s.settings.player.mpv.rewind_store = RewindStore::Disk;
+        s.settings.player.input = PlayerInput::Http;
     }),
     ("settings-notifications", |s| {
         settings(s, Tab::Notifications);

@@ -43,7 +43,7 @@ fn client_slot() -> &'static Mutex<reqwest::Client> {
     CLIENT.get_or_init(|| Mutex::new(build_client()))
 }
 
-fn build_client() -> reqwest::Client {
+pub fn build_client() -> reqwest::Client {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))

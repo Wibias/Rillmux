@@ -62,6 +62,20 @@ choice!(PlayerId {
 });
 choice!(PlayerInput { Fifo = "fifo", Http = "http"; Default = "default" });
 choice!(VolumeMode { Max = "max", Custom = "custom"; Last = "last" });
+choice!(
+    /// Where mpv keeps what was played.
+    RewindStore { Disk = "disk"; Memory = "memory" }
+);
+choice!(
+    /// Minutes of a stream mpv keeps in memory.
+    Rewind { Two = "2", Five = "5", Ten = "10", Thirty = "30"; One = "1" }
+);
+choice!(
+    /// Gigabytes of a stream mpv keeps on the disk.
+    DiskLimit {
+        Five = "5", TwentyFive = "25", Fifty = "50", Hundred = "100"; Ten = "10"
+    }
+);
 choice!(FollowedView { List = "list"; Grid = "grid" });
 choice!(FollowedSort {
     ViewersAsc = "viewers-asc", Uptime = "uptime-desc", Name = "name";
@@ -73,6 +87,69 @@ choice!(Layout {
     TwoPlusOne = "2plus1", ThreePlusOne = "3plus1", ThreeByTwo = "3x2", FourByTwo = "4x2",
     EightByOne = "8x1"; TwoByTwo = "2x2"
 });
+
+impl Rewind {
+    pub fn minutes(self) -> u32 {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+            Self::Five => 5,
+            Self::Ten => 10,
+            Self::Thirty => 30,
+        }
+    }
+
+    /// The memory limit given to mpv and shown in the settings: a minute at
+    /// 8 Mbit/s is 60 MB.
+    pub fn memory_mb(self) -> u32 {
+        self.minutes() * 60
+    }
+}
+
+impl DiskLimit {
+    pub const SORTED: [Self; 5] = [
+        Self::Five,
+        Self::Ten,
+        Self::TwentyFive,
+        Self::Fifty,
+        Self::Hundred,
+    ];
+
+    /// Share of the limit that holds video; the rest is room for new video
+    /// until old video is deleted.
+    pub const FILLED: f64 = 0.97;
+
+    pub fn gigabytes(self) -> u32 {
+        match self {
+            Self::Five => 5,
+            Self::Ten => 10,
+            Self::TwentyFive => 25,
+            Self::Fifty => 50,
+            Self::Hundred => 100,
+        }
+    }
+}
+
+impl Player {
+    /// The disk needs a line to mpv that only the standard input leaves open.
+    pub fn disk_works(&self) -> bool {
+        self.input == PlayerInput::Default
+    }
+
+    /// Where the buffer goes, whatever was chosen.
+    pub fn rewind_store(&self) -> RewindStore {
+        if self.disk_works() {
+            self.mpv.rewind_store
+        } else {
+            RewindStore::Memory
+        }
+    }
+
+    pub fn rewind_disk_bytes(&self) -> Option<u64> {
+        let disk = self.mpv.cache_rewind && self.rewind_store() == RewindStore::Disk;
+        disk.then(|| u64::from(self.mpv.rewind_disk.gigabytes()) * 1_000_000_000)
+    }
+}
 
 impl Layout {
     pub fn capacity(self) -> usize {
@@ -102,6 +179,9 @@ pub struct Mpv {
     pub window_maximized: bool,
     pub loop_reload: bool,
     pub cache_rewind: bool,
+    pub rewind_store: RewindStore,
+    pub rewind: Rewind,
+    pub rewind_disk: DiskLimit,
     pub volume_mode: VolumeMode,
     pub volume_custom: f64,
     pub volume_boost: f64,
@@ -138,6 +218,7 @@ pub struct HudOffset {
 pub struct Streaming {
     pub quality: String,
     pub low_latency: bool,
+    pub prepare_streams: bool,
     pub disable_ads: bool,
     pub channel_points: bool,
     pub channel_points_polls: bool,
@@ -250,13 +331,14 @@ fn defaults() -> Value {
             "id": "mpv", "customPath": "", "customArgs": "", "input": "default",
             "mpv": {
                 "noBorder": true, "noKeepaspectWindow": true, "windowMaximized": true,
-                "loopReload": true, "cacheRewind": true, "volumeMode": "last",
+                "loopReload": true, "cacheRewind": true, "rewindStore": "memory", "rewind": "1", "rewindDisk": "10", "volumeMode": "last",
                 "volumeCustom": 100.0, "volumeBoost": 100.0, "autoCatchUp": false,
             },
         },
         "chat": { "enabled": true, "provider": "embedded", "customPath": "", "customArgs": "" },
         "streaming": {
             "quality": "best", "lowLatency": false, "disableAds": false,
+            "prepareStreams": true,
             "channelPoints": false, "channelPointsPolls": false, "channelPointsHud": false,
             "channelPointsHudOffset": null,
             "streamOpenMode": "seamless", "seamlessSwitch": true,
@@ -575,6 +657,17 @@ mod tests {
         assert!(!settings.gui.close_to_tray);
         assert_eq!(settings.streaming.stream_open_mode, OpenMode::Multistream);
         assert!(!settings.streaming.webbrowser);
+    }
+
+    #[test]
+    fn rewind_length_survives_and_defaults() {
+        let read = |rewind: Value| {
+            let blob = json!({ "player": { "mpv": { "rewind": rewind } } });
+            Settings::migrate(&blob).player.mpv.rewind
+        };
+        assert_eq!(read(json!("10")), Rewind::Ten);
+        assert_eq!(read(json!("7")), Rewind::One);
+        assert_eq!(read(Value::Null), Rewind::One);
     }
 
     #[test]

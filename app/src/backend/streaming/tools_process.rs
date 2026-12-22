@@ -383,8 +383,29 @@ mod process_job {
             process: *mut core::ffi::c_void,
         ) -> i32;
         fn TerminateJobObject(job: *mut core::ffi::c_void, exit_code: u32) -> i32;
+        fn SetInformationJobObject(
+            job: *mut core::ffi::c_void,
+            class: i32,
+            info: *const ExtendedLimits,
+            size: u32,
+        ) -> i32;
         fn CloseHandle(handle: *mut core::ffi::c_void) -> i32;
     }
+    /// JOBOBJECT_EXTENDED_LIMIT_INFORMATION, of which only the flags are used.
+    #[repr(C)]
+    #[derive(Default)]
+    struct ExtendedLimits {
+        times: [i64; 2],
+        flags: u32,
+        working_set: [usize; 2],
+        active_processes: u32,
+        affinity: usize,
+        priority: [u32; 2],
+        io: [u64; 6],
+        memory: [usize; 4],
+    }
+    const EXTENDED_LIMITS: i32 = 9;
+    const KILL_ON_JOB_CLOSE: u32 = 0x2000;
     const PROCESS_SET_QUOTA: u32 = 0x0100;
     const PROCESS_TERMINATE: u32 = 0x0001;
 
@@ -411,6 +432,15 @@ mod process_job {
         }
     }
 
+    pub fn end_with_app(job: &JobHandle, end: bool) -> bool {
+        let limits = ExtendedLimits {
+            flags: if end { KILL_ON_JOB_CLOSE } else { 0 },
+            ..Default::default()
+        };
+        let size = size_of::<ExtendedLimits>() as u32;
+        unsafe { SetInformationJobObject(job.0, EXTENDED_LIMITS, &limits, size) != 0 }
+    }
+
     /// Terminate every process in the job and close the handle.
     pub fn terminate(job: JobHandle) {
         unsafe {
@@ -434,6 +464,15 @@ fn assign_job(child: &Child) -> JobSlot {
     {
         let _ = child;
     }
+}
+
+fn end_with_app(slot: &JobSlot, end: bool) {
+    #[cfg(windows)]
+    if let Some(job) = slot {
+        process_job::end_with_app(job, end);
+    }
+    #[cfg(not(windows))]
+    let _ = (slot, end);
 }
 
 /// Kill the player's whole process tree (job). The title-based

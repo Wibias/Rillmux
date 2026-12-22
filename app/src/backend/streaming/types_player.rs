@@ -29,6 +29,8 @@ pub struct LaunchRequest {
     pub player_no_close: Option<bool>,
     /// Opt-in: raise mpv speed while the stream is behind live, then restore.
     pub auto_catch_up: Option<bool>,
+    /// Keep the rewind buffer in a file of at most this many bytes.
+    pub rewind_disk_bytes: Option<u64>,
     /// last | max | custom. New clients always send this.
     pub volume_mode: Option<String>,
     pub volume_custom: Option<f64>,
@@ -218,12 +220,15 @@ struct FastPlayerCtx {
     player_path: PathBuf,
     /// Dock argv for the fallback respawn (IPC failed): mpv <args> <url>.
     fallback_argv: Vec<String>,
+    /// How to ask for the stream again on a reload.
+    lookup: Lookup,
+    /// The player already showed this stream, so its volume stays.
+    reload: bool,
+    rewind_disk_bytes: Option<u64>,
     /// `--volume=` target from the composed args (booster aware).
     volume: f64,
     /// Guards one-time loadfile across the stdout/stderr watcher threads.
     fired: Arc<AtomicBool>,
-    /// Guards one-time offline goodbye across the stdout/stderr watchers.
-    goodbye: Arc<AtomicBool>,
     /// Last loading-phase text shown on the idle player's OSD (dedupe).
     osd: Mutex<String>,
     no_close: bool,
@@ -279,12 +284,10 @@ fn mpv_ensure_audible(pipe: &str, volume: f64) {
     );
 }
 
-/// Read a numeric mpv property over IPC (e.g. volume, demuxer-cache-time).
-/// Returns None when the pipe is unavailable or mpv reports no number.
+/// Read an mpv property over IPC.
+/// Returns None when the pipe is unavailable or mpv has no value.
 #[cfg(windows)]
-fn mpv_get_property_f64(pipe: &str, property: &str) -> Option<f64> {
-    use std::fs::OpenOptions;
-    use std::io::{BufRead, BufReader, Write};
+fn mpv_get_property(pipe: &str, property: &str) -> Option<serde_json::Value> {
     let mut file = OpenOptions::new().read(true).write(true).open(pipe).ok()?;
     let msg = serde_json::json!({ "command": ["get_property", property] }).to_string() + "\n";
     file.write_all(msg.as_bytes()).ok()?;
@@ -299,13 +302,18 @@ fn mpv_get_property_f64(pipe: &str, property: &str) -> Option<f64> {
         if !trimmed.contains("\"error\"") {
             continue;
         }
-        let value: serde_json::Value = serde_json::from_str(trimmed).ok()?;
+        let mut value: serde_json::Value = serde_json::from_str(trimmed).ok()?;
         if value.get("error").and_then(|e| e.as_str()) != Some("success") {
             return None;
         }
-        return value.get("data").and_then(|d| d.as_f64());
+        return value.get_mut("data").map(serde_json::Value::take);
     }
     None
+}
+
+#[cfg(windows)]
+fn mpv_get_property_f64(pipe: &str, property: &str) -> Option<f64> {
+    mpv_get_property(pipe, property)?.as_f64()
 }
 
 #[cfg(not(windows))]
@@ -409,8 +417,9 @@ fn selected_player_volume(
 
 /// Playback speed mpv is raised to while auto catch-up drains a lag.
 const CATCH_UP_SPEED: f64 = 1.1;
-/// Buffered lead (seconds) above which playback counts as behind live.
-const CATCH_UP_ENTER_SECS: f64 = 6.0;
+/// Buffered lead (seconds) above which playback counts as behind live. At the
+/// live edge it already reaches 6.
+const CATCH_UP_ENTER_SECS: f64 = 8.0;
 /// Buffered lead (seconds) below which playback returns to normal speed.
 const CATCH_UP_EXIT_SECS: f64 = 2.0;
 
@@ -601,12 +610,28 @@ fn begin_offline_goodbye(
 
 pub struct StreamingState {
     inner: Mutex<HashMap<String, LiveSession>>,
+    prepared: Mutex<Option<Prepared>>,
+    warm: Mutex<WarmSlot>,
+    /// Counts the changes to what is loaded ahead of a click, so that work
+    /// queued before the newest one does nothing.
+    ahead_revision: AtomicU64,
 }
 
 impl StreamingState {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(HashMap::new()),
+            prepared: Mutex::new(None),
+            warm: Mutex::default(),
+            ahead_revision: AtomicU64::new(0),
         }
+    }
+
+    pub fn ahead_revision(&self) -> u64 {
+        self.ahead_revision.load(Ordering::SeqCst)
+    }
+
+    pub fn next_ahead_revision(&self) -> u64 {
+        self.ahead_revision.fetch_add(1, Ordering::SeqCst) + 1
     }
 }

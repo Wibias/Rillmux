@@ -2,7 +2,7 @@
 
 use rune::TextEdit;
 
-use crate::settings::Settings;
+use crate::settings::{DiskLimit, Settings};
 use crate::state::{Route, State};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -97,11 +97,62 @@ struct Entry {
     synced: String,
 }
 
+/// What the disk calculator beside the rewind setting is set to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiskUse {
+    pub hours: u32,
+    pub streams: u32,
+    pub mbit: u32,
+    /// Gigabytes one stream may take.
+    pub limit: u32,
+}
+
+impl Default for DiskUse {
+    fn default() -> Self {
+        Self {
+            hours: 4,
+            streams: 1,
+            mbit: 8,
+            limit: 10,
+        }
+    }
+}
+
+impl DiskUse {
+    /// 1 Mbit/s fills 0.45 GB an hour.
+    fn per_hour(self) -> f64 {
+        f64::from(self.mbit) * 0.45
+    }
+
+    /// Most disk space all streams take at one time.
+    pub fn on_disk(self) -> f64 {
+        let stream = self.per_hour() * f64::from(self.hours);
+        stream.min(f64::from(self.limit)) * f64::from(self.streams)
+    }
+
+    /// Everything written, with what was deleted on the way.
+    pub fn written(self) -> f64 {
+        self.per_hour() * f64::from(self.hours * self.streams)
+    }
+
+    /// How far back one stream reaches.
+    pub fn rewind_hours(self) -> f64 {
+        let full = f64::from(self.limit) * DiskLimit::FILLED / self.per_hour();
+        full.min(f64::from(self.hours))
+    }
+
+    /// Megabytes of memory mpv needs to find its way in the files.
+    pub fn memory_mb(self) -> f64 {
+        self.rewind_hours() * 60.0 * f64::from(self.streams)
+    }
+}
+
 #[derive(Default)]
 pub struct SettingsForm {
     pub tab: Tab,
     /// "Custom" is chosen, though the text may still name a preset.
     pub custom_quality: bool,
+    pub disk_use: DiskUse,
     pub mute_login: TextEdit,
     pub channel_login: TextEdit,
     pub channel_quality: TextEdit,

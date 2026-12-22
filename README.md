@@ -61,7 +61,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 Deep links: `stg://watch/<channel-login>`.
 
-Coming from 0.5.x: its updater installs 0.6.0 over the old app, with your settings and logins. If you installed the old app from the `.msi`, the new one lands beside it; remove the old **Rillmux** under **Windows Settings → Apps** afterwards.
+Coming from 0.5.x: its updater installs the new version over the old app, with your settings and logins. If you installed the old app from the `.msi`, it lands beside it; remove the old **Rillmux** under **Windows Settings → Apps** afterwards.
 
 ## Develop
 
@@ -83,13 +83,13 @@ Twitch Client ID for local builds: set `TWITCH_CLIENT_ID`, or use the documented
 
 ## Release (maintainers)
 
-Keep the version in sync in `package.json` and `app/Cargo.toml` (currently **0.6.0**).
+Keep the version in sync in `package.json` and `app/Cargo.toml` (currently **0.6.1**).
 
 Pushes to `main` or `master` expect a PR with green CI (`scripts` and `app`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the same checks again before building the installer.
 
 ```bash
-git tag v0.6.0
-git push origin v0.6.0
+git tag v0.6.1
+git push origin v0.6.1
 ```
 
 That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `cargo build` → NSIS installer and its updater signature → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.
@@ -105,7 +105,7 @@ You can also run the workflow by hand (**Actions → Release → Run workflow**)
 | `TWITCH_CLIENT_ID` | Twitch public client id |
 | `SENTRY_DSN` | Optional; crash reporting |
 
-The public half is `KEY` in `app/src/updates.rs`. Installed copies read `latest.json` from the newest release. Copies up to 0.5.31 were a Tauri app and read the same file with the same key, so neither the key nor the file name may change.
+The public half is `KEY` in `app/src/updates.rs`. Installed copies read `latest.json` from the newest release. Copies up to 0.5.31 read the same file with the same key, so neither the key nor the file name may change.
 
 To build the installer locally: `winget install NSIS.NSIS`, `npm run streamlink:fetch`, `npm run build`, then `npm run installer`.
 
@@ -128,7 +128,7 @@ Timestamp server used when signing: `http://timestamp.digicert.com`.
 
 ## Lineage
 
-A faster, up-to-date rewrite of Streamlink Twitch GUI: first on Tauri, since 0.6.0 on Rune. The original NW.js app is [streamlink/streamlink-twitch-gui](https://github.com/streamlink/streamlink-twitch-gui).
+A faster, up-to-date rewrite of Streamlink Twitch GUI, built with [Rune](https://github.com/anomalyco/rune). The original NW.js app is [streamlink/streamlink-twitch-gui](https://github.com/streamlink/streamlink-twitch-gui).
 
 ## License
 

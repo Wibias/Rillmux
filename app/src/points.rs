@@ -37,7 +37,11 @@ impl Points {
         if snapshot.bonus_claimed {
             self.claimed.insert(login.to_owned(), Instant::now());
         }
-        self.errors.remove(login);
+        // The balance is fine then, but claiming the bonus was not.
+        match &snapshot.claim_error {
+            Some(error) => self.errors.insert(login.to_owned(), error.clone()),
+            None => self.errors.remove(login),
+        };
         self.known.insert(login.to_owned(), snapshot);
     }
 }

@@ -1,9 +1,14 @@
 // Public sync entry point and the supervisor that keeps one session alive.
 
+/// `is_newest` says whether a later request has not replaced this one.
 pub async fn sync(
     enabled: bool,
     targets: &[crate::viewer_presence::ViewerPresenceTarget],
+    is_newest: impl Fn() -> bool,
 ) -> Result<(), String> {
+    if !is_newest() {
+        return Ok(());
+    }
     if !enabled || targets.is_empty() {
         debug_credit(
             "hermes.sync.skip",
@@ -69,6 +74,10 @@ pub async fn sync(
             .desired
             .lock()
             .map_err(|_| "Channel Points realtime state is poisoned".to_string())?;
+        // Checked under the lock: reading the account above took a while.
+        if !is_newest() {
+            return Ok(());
+        }
         if current.as_ref() == Some(&desired) {
             (realtime.generation.load(Ordering::Acquire), false)
         } else {

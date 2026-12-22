@@ -48,6 +48,11 @@ pub fn combo(event: &KeyEvent) -> Option<String> {
 }
 
 fn normalize(combo: &str) -> String {
+    // The key itself can be the separator: `+` or `Ctrl++`.
+    let combo = combo.trim();
+    let before_plus = combo.strip_suffix('+').map(str::trim_end);
+    let before_plus = before_plus.filter(|rest| rest.is_empty() || rest.ends_with('+'));
+    let combo = before_plus.unwrap_or(combo);
     let parts = combo
         .split('+')
         .map(str::trim)
@@ -60,7 +65,8 @@ fn normalize(combo: &str) -> String {
         lower if lower.len() == 1 || is_function_key(lower) => part.to_uppercase(),
         _ => part.to_owned(),
     });
-    names.collect::<Vec<_>>().join("+")
+    let plus = before_plus.map(|_| "+".to_owned());
+    names.chain(plus).collect::<Vec<_>>().join("+")
 }
 
 fn is_function_key(lower: &str) -> bool {
@@ -144,6 +150,20 @@ mod tests {
         assert_eq!(normalize("control + shift+s"), "Ctrl+Shift+S");
         assert_eq!(normalize("f11"), "F11");
         assert_eq!(normalize("arrowUp"), "arrowUp");
+    }
+
+    #[test]
+    fn plus_can_be_the_key() {
+        for event in [
+            press(Key::Text("+".into()), false, false),
+            press(Key::Command('+'), true, false),
+            press(Key::Command('+'), true, true),
+        ] {
+            let spelled = combo(&event).unwrap();
+            assert_eq!(normalize(&spelled), spelled);
+        }
+        assert_eq!(normalize("ctrl + +"), "Ctrl++");
+        assert_eq!(normalize("Ctrl+"), "Ctrl");
     }
 
     #[test]

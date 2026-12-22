@@ -41,6 +41,18 @@ pub fn placeholder<T: Item>(
     })
 }
 
+/// Why the list on screen is old or incomplete, if it is.
+pub fn notice<T: Item>(feed: &Feed<T>, error: &str, t: &Theme) -> Option<El> {
+    let detail = feed.error.as_ref().filter(|_| !feed.items.is_empty())?;
+    Some(error_panel(error, Some(detail), t).child(retry_button(t)))
+}
+
+/// [`notice`] above a list that scrolls by itself.
+fn page_notice<T: Item>(feed: &Feed<T>, error: &str, t: &Theme) -> Option<El> {
+    let notice = notice(feed, error, t)?;
+    Some(col().w_full().px(PAGE_X).pt(15.2).child(notice))
+}
+
 pub fn login_required(message: &str, t: &Theme) -> El {
     let login = button("page-login", tr("common:login"), Look::Primary, t)
         .on_press(crate::auth_flow::login);
@@ -72,6 +84,7 @@ fn endless<T: Item>(
         None
     };
     let failed = feed.more_error.is_some();
+    let ahead = (LOAD_AHEAD / row_height).ceil() as usize;
     col()
         .key(key)
         .w_full()
@@ -79,12 +92,6 @@ fn endless<T: Item>(
         .min_h(0.0)
         .scroll(ScrollSpec {
             stick_bottom: false,
-        })
-        // Scrolling must not hammer Twitch after an error; Retry asks again.
-        .on_scroll_tail_gap(LOAD_AHEAD, move |s: &mut State, far| {
-            if !far && !failed {
-                s.load_more();
-            }
         })
         .child(
             col()
@@ -102,7 +109,18 @@ fn endless<T: Item>(
                             row_height,
                             |_: &State, index| index.to_string().into(),
                             build,
-                        ),
+                        )
+                        // Also when the rows change, so a short page asks on.
+                        .on_visible_rows(move |s: &mut State, shown| {
+                            s.near_end = shown.end + ahead >= rows;
+                            // Scrolling must not hammer Twitch after an error;
+                            // Retry asks again.
+                            let more = s.near_end && !failed;
+                            if more {
+                                s.load_more();
+                            }
+                            more
+                        }),
                 )
                 .children(footer),
         )
@@ -211,9 +229,12 @@ pub fn streams(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El 
     } else {
         tr("routes:streamsLanguageEmpty")
     };
-    match placeholder(&s.streams, tr("routes:streamsError"), empty_text, width, t) {
+    let error = tr("routes:streamsError");
+    match placeholder(&s.streams, error, empty_text, width, t) {
         Some(panel) => page.child(scroll_body("streams-placeholder", panel)),
-        None => page.child(stream_grid("streams", &s.streams, |s| &s.streams, width, t)),
+        None => page
+            .children(page_notice(&s.streams, error, t))
+            .child(stream_grid("streams", &s.streams, |s| &s.streams, width, t)),
     }
 }
 
@@ -235,21 +256,18 @@ pub fn game_streams(s: &State, name: &str, cx: &Cx<State>, t: &Theme, layer: &mu
     } else {
         tr("routes:streamsLanguageEmpty")
     };
-    match placeholder(
-        &s.game_streams,
-        tr("routes:streamsError"),
-        empty_text,
-        width,
-        t,
-    ) {
+    let error = tr("routes:streamsError");
+    match placeholder(&s.game_streams, error, empty_text, width, t) {
         Some(panel) => page.child(scroll_body("game-placeholder", panel)),
-        None => page.child(stream_grid(
-            "game",
-            &s.game_streams,
-            |s| &s.game_streams,
-            width,
-            t,
-        )),
+        None => page
+            .children(page_notice(&s.game_streams, error, t))
+            .child(stream_grid(
+                "game",
+                &s.game_streams,
+                |s| &s.game_streams,
+                width,
+                t,
+            )),
     }
 }
 
@@ -329,5 +347,44 @@ pub fn games(s: &State, cx: &Cx<State>, t: &Theme) -> El {
         let games = s.games.items.chunks(columns).nth(index).unwrap_or_default();
         game_row(s, games, card, height, &theme)
     };
-    page.child(endless("games", &s.games, columns, height, build, t))
+    page.children(page_notice(&s.games, error, t))
+        .child(endless("games", &s.games, columns, height, build, t))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::scenes;
+
+    #[test]
+    fn a_list_reports_its_end_again_when_its_rows_change() {
+        fn view(s: &State, _: &mut Cx<State>) -> El {
+            let t = Theme::resolve(crate::settings::ThemeMode::Dark, true);
+            col().size(1000.0, 700.0).child(stream_grid(
+                "streams",
+                &s.streams,
+                |s| &s.streams,
+                900.0,
+                &t,
+            ))
+        }
+        let mut state = State::default();
+        state.streams = Feed::loaded(scenes::streams(3));
+        let mut rt = rune::Runtime::new(state, view, (1000.0, 700.0), rune::Env::new(true, 1.0));
+        let settle = |rt: &mut rune::Runtime<State>| {
+            (0..3).for_each(|_| {
+                rt.frame(1.0 / 60.0);
+            })
+        };
+        settle(&mut rt);
+        assert!(rt.state.near_end);
+        // Still short after a page: nothing scrolled, but it has to ask on.
+        rt.state.near_end = false;
+        rt.update(|s, _| s.streams.items = scenes::streams(8));
+        settle(&mut rt);
+        assert!(rt.state.near_end);
+        rt.update(|s, _| s.streams.items = scenes::streams(200));
+        settle(&mut rt);
+        assert!(!rt.state.near_end);
+    }
 }

@@ -70,6 +70,17 @@ impl Updates {
         !matches!(self.phase, Phase::Downloading(_) | Phase::Installing)
     }
 
+    /// An offer found earlier is gone, whether installed by hand or withdrawn.
+    fn none_newer(&mut self, asked: bool) {
+        self.dialog = false;
+        if self.release.take().is_some() {
+            self.phase = Phase::Idle;
+        }
+        if asked {
+            self.phase = Phase::Current;
+        }
+    }
+
     #[cfg(debug_assertions)]
     pub fn sample(phase: Phase, notes: &str) -> Self {
         let release = Release {
@@ -196,14 +207,13 @@ pub fn check(state: &mut State, asked: bool) {
                     updates.dialog |= asked || is_newer(&release.version, &skipped);
                     updates.release = Some(release);
                 }
-                Ok(_) if asked => updates.phase = Phase::Current,
+                Ok(_) => updates.none_newer(asked),
                 Err(error) => {
                     crate::diagnostics::log_line(&format!("[update] check failed: {error}"));
                     if asked {
                         updates.phase = Phase::CheckFailed;
                     }
                 }
-                Ok(_) => {}
             }
         });
     });

@@ -36,6 +36,10 @@ describe("release build hygiene", () => {
     expect(source).toContain(
       "Authenticode secrets not configured; building unsigned installers",
     );
+    // Without the certificate, a thumbprint would make signtool fail.
+    const build = source.slice(source.indexOf("- name: Build the installer"));
+    expect(build).toContain("steps.authenticode.outputs.thumbprint");
+    expect(build).not.toContain("secrets.WINDOWS_CERTIFICATE_THUMBPRINT");
   });
 
   // Copies up to 0.5.31 know only this file name and this program name.

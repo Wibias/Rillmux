@@ -13,6 +13,19 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn an_overtaken_sync_changes_nothing() {
+        let state = std::sync::Arc::new(ViewerPresenceState::new());
+        let old = state.next_request();
+        let new = state.next_request();
+        sync(state.clone(), new, false, Vec::new()).await.unwrap();
+        // It would otherwise start a worker again.
+        let late = sync(state.clone(), old, true, vec![target("s1", "a")]).await;
+        assert!(late.is_ok());
+        assert!(!state.enabled.load(Ordering::Acquire));
+        assert!(state.workers.lock().unwrap().is_empty());
+    }
+
     #[test]
     fn base64_encodes_without_padding_errors() {
         assert_eq!(base64_encode(b""), "");

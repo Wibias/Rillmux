@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Rillmux has a new, native interface** in place of the web page it used to be. It has the same features, opens faster, and needs less memory. The update replaces the old version and keeps your settings and logins.
 - There is one installer now, `Rillmux_…_x64-setup.exe`; the `.msi` is gone. If you installed Rillmux from the `.msi`, remove the old version in **Windows Settings → Apps** after updating.
+- Settings that never did anything are gone: the two stream retry fields, and the chat choices Default browser, Chrome, and Custom. If you had picked one of those, chat now opens inside Rillmux.
 
 ### Fixed
 

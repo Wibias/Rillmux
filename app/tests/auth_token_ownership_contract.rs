@@ -15,7 +15,7 @@ fn mutable_token_entry_points_share_one_async_owner_gate() {
 
     let poll = function_body(
         source,
-        "pub async fn poll_device_token(device_code: &str)",
+        "pub async fn poll_device_token(",
         "async fn refresh_if_needed",
     );
     assert!(

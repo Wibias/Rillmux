@@ -53,6 +53,8 @@ pub struct Watching {
     pub starting: Vec<String>,
     sources: HashMap<String, Stream>,
     presence_key: String,
+    /// Session lists asked for; only the newest is used.
+    refreshes: u64,
     chats: Option<mpsc::Sender<Chats>>,
     layout: Option<mpsc::Sender<LayoutPlan>>,
 }
@@ -192,7 +194,7 @@ impl Watching {
     }
 
     /// Running streams plus those about to run.
-    fn open_channels(&self) -> Vec<String> {
+    pub fn open_channels(&self) -> Vec<String> {
         let mut logins = self.running();
         for login in &self.starting {
             if !logins.contains(login) {
@@ -348,11 +350,14 @@ fn sync_presence(state: &mut State) {
     let detail = format!("enabled={enabled} channels={}", channels.join(","));
     diagnostics::log_event(DebugCategory::PointsCredit, "presence.sync", &detail);
     state.watching.presence_key = key;
+    let request = presence.next_request();
     host::spawn(async move {
-        if let Err(error) = crate::channel_points_realtime::sync(enabled, &targets).await {
+        let is_newest = || presence.is_newest(request);
+        let realtime = crate::channel_points_realtime::sync(enabled, &targets, is_newest).await;
+        if let Err(error) = realtime {
             diagnostics::log_line(&format!("[points] {error}"));
         }
-        if let Err(error) = viewer_presence::sync(presence, enabled, targets).await {
+        if let Err(error) = viewer_presence::sync(presence, request, enabled, targets).await {
             diagnostics::log_line(&format!("[presence] {error}"));
             // Forget the key, so the next change tries again.
             app.ui().update_if(|state, _| {
@@ -428,7 +433,7 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         webbrowser: Some(streaming.webbrowser),
         webbrowser_headless: Some(streaming.webbrowser_headless),
         webbrowser_executable: Some(streaming.webbrowser_executable.clone()),
-        // Always 0 for both, whatever the settings say.
+        // An offline channel is reported at once.
         retry_streams: Some(0),
         retry_max: Some(0),
         player_no_close: Some(streaming.player_no_close),
@@ -522,13 +527,19 @@ pub fn watch(state: &mut State, stream: Stream) {
 /// Re-read the backend's sessions.
 pub fn refresh(state: &mut State) {
     let Some(app) = state.app.clone() else { return };
+    state.watching.refreshes += 1;
+    let refresh = state.watching.refreshes;
     blocking(
         &app,
         |app| {
             use crate::host::HostExt;
             streaming::list_sessions(&*app.shared_streaming()?).ok()
         },
-        |state, sessions, _| {
+        move |state, sessions, _| {
+            // An older list may lack a stream that has started since.
+            if state.watching.refreshes != refresh {
+                return;
+            }
             if let Some(sessions) = sessions {
                 set_sessions(state, sessions);
             }

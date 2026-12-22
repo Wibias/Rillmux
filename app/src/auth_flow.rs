@@ -5,6 +5,7 @@ use std::time::Duration;
 use rune::Tx;
 
 use crate::auth::{self, AuthSession, DeviceCodeResponse, DevicePoll};
+use crate::device_login::DeviceLogin;
 use crate::host::{self, AppHandle};
 use crate::state::State;
 
@@ -42,6 +43,7 @@ pub struct Auth {
     pub error: Option<String>,
     /// Replies to an abandoned restore or login are dropped.
     generation: u64,
+    attempt: DeviceLogin,
 }
 
 impl Default for Auth {
@@ -52,6 +54,7 @@ impl Default for Auth {
             device: None,
             error: None,
             generation: 0,
+            attempt: DeviceLogin::default(),
         }
     }
 }
@@ -137,24 +140,41 @@ pub fn login(state: &mut State) {
     state.auth.loading = true;
     state.auth.device = None;
     state.auth.error = None;
+    let attempt = DeviceLogin::default();
+    state.auth.attempt = attempt.clone();
     host::spawn(async move {
-        let device = match auth::start_device_flow().await {
-            Ok(device) => device,
-            Err(error) => return fail(&app, generation, error.to_string()).await,
+        let mut failures = 0;
+        let device = loop {
+            let error = match auth::start_device_flow().await {
+                Ok(device) => break device,
+                Err(error) => error.to_string(),
+            };
+            let retry = is_transient(&error);
+            if !fail(&app, generation, error).await || !retry {
+                return;
+            }
+            tokio::time::sleep(retry_delay(failures)).await;
+            failures += 1;
         };
         let code = device.device_code.clone();
         let mut interval = Duration::from_secs(device.interval.max(1));
-        let mut current = apply(&app, generation, move |state, tx| {
-            if let Err(error) = tx.open_url(&device.verification_uri) {
-                state.auth.error = Some(error.to_string());
-            }
+        let opened = apply(&app, generation, move |state, tx| {
+            let opened = tx.open_url(&device.verification_uri);
+            state.auth.error = opened.err().map(|error| error.to_string());
             state.auth.loading = false;
             state.auth.device = Some(device);
         })
         .await;
-        while current {
+        if !opened {
+            return;
+        }
+        loop {
             tokio::time::sleep(interval).await;
-            match auth::poll_device_token(&code).await {
+            // Cancelling the login ends the loop here.
+            if !apply(&app, generation, |_, _| {}).await {
+                return;
+            }
+            match auth::poll_device_token(&code, &attempt).await {
                 Ok(DevicePoll::Done { session }) => {
                     apply(&app, generation, move |state, _| {
                         state.auth.device = None;
@@ -170,24 +190,41 @@ pub fn login(state: &mut State) {
                     interval = (interval + Duration::from_secs(5)).min(Duration::from_secs(30));
                 }
                 Ok(DevicePoll::Pending) => {}
-                Err(error) => return fail(&app, generation, error.to_string()).await,
+                Err(error) => {
+                    let error = error.to_string();
+                    if !is_transient(&error) {
+                        fail(&app, generation, error).await;
+                        return;
+                    }
+                    if attempt.is_stored() {
+                        // Logged in; only reading the account failed.
+                        apply(&app, generation, |state, _| {
+                            state.auth.device = None;
+                            restore(state);
+                        })
+                        .await;
+                        return;
+                    }
+                }
             }
-            // Cancelling the login ends the loop here.
-            current = apply(&app, generation, |_, _| {}).await;
         }
     });
 }
 
-async fn fail(app: &AppHandle, generation: u64, error: String) {
+async fn fail(app: &AppHandle, generation: u64, error: String) -> bool {
     apply(app, generation, move |state, _| {
         state.auth.loading = false;
         state.auth.device = None;
         state.auth.error = Some(error);
     })
-    .await;
+    .await
 }
 
 pub fn cancel_login(state: &mut State) {
+    if !state.auth.attempt.cancel() {
+        // Too late: the reply is about to show the account.
+        return;
+    }
     state.auth.next_generation();
     state.auth.device = None;
     state.auth.loading = false;
@@ -196,6 +233,7 @@ pub fn cancel_login(state: &mut State) {
 pub fn logout(state: &mut State) {
     let Some(app) = state.app.clone() else { return };
     let generation = state.auth.next_generation();
+    state.auth.attempt.cancel();
     state.auth.loading = true;
     let presence = state.presence.clone();
     host::spawn(async move {

@@ -38,20 +38,16 @@ pub enum Draft {
     PlayerPath,
     PlayerArgs,
     Volume,
-    RetryStreams,
-    RetryMax,
     /// Quality override of one channel.
     Channel(String),
 }
 
 impl Draft {
-    const FIXED: [Draft; 6] = [
+    const FIXED: [Draft; 4] = [
         Draft::Quality,
         Draft::PlayerPath,
         Draft::PlayerArgs,
         Draft::Volume,
-        Draft::RetryStreams,
-        Draft::RetryMax,
     ];
 
     pub fn key(&self) -> String {
@@ -67,8 +63,6 @@ impl Draft {
             Draft::PlayerPath => settings.player.custom_path.clone(),
             Draft::PlayerArgs => settings.player.custom_args.clone(),
             Draft::Volume => settings.player.mpv.volume_custom.to_string(),
-            Draft::RetryStreams => settings.streaming.retry_streams.to_string(),
-            Draft::RetryMax => settings.streaming.retry_max.to_string(),
             Draft::Channel(login) => settings
                 .channels
                 .get(login)
@@ -87,14 +81,6 @@ impl Draft {
             Draft::Volume => {
                 settings.player.mpv.volume_custom =
                     number.unwrap_or(settings.player.mpv.volume_custom)
-            }
-            Draft::RetryStreams => {
-                settings.streaming.retry_streams =
-                    number.unwrap_or(settings.streaming.retry_streams).max(0.0)
-            }
-            Draft::RetryMax => {
-                settings.streaming.retry_max =
-                    number.unwrap_or(settings.streaming.retry_max).max(0.0)
             }
             // An empty override stays listed until it is removed.
             Draft::Channel(login) => {

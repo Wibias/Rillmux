@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::device_login::DeviceLogin;
 use crate::http::shared_client;
 use store::{clear_tokens, load_tokens, now_unix, save_tokens, StoredTokens};
 
@@ -228,7 +229,10 @@ pub enum DevicePoll {
     Done { session: AuthSession },
 }
 
-pub async fn poll_device_token(device_code: &str) -> Result<DevicePoll, AuthError> {
+pub async fn poll_device_token(
+    device_code: &str,
+    login: &DeviceLogin,
+) -> Result<DevicePoll, AuthError> {
     let client_id = client_id()?;
     let http = http();
     let res = http
@@ -252,7 +256,9 @@ pub async fn poll_device_token(device_code: &str) -> Result<DevicePoll, AuthErro
             scopes: token.scope.unwrap_or_default(),
             client_id: Some(client_id.clone()),
         };
-        save_tokens(&stored)?;
+        if !login.store(|| save_tokens(&stored))? {
+            return Err(AuthError::Message("login was cancelled".into()));
+        }
         return Ok(DevicePoll::Done {
             session: session_from_tokens(stored).await?,
         });

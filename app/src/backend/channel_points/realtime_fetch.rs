@@ -30,14 +30,14 @@ fn ingest_poll(channel_id: &str, message: &Value) -> bool {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_ascii_uppercase();
+    let poll_value = event.get("data").and_then(|data| data.get("poll"));
     if matches!(
         event_type.as_str(),
         "POLL_COMPLETE" | "POLL_ARCHIVE" | "POLL_TERMINATE"
     ) {
-        clear_poll(channel_id);
+        clear_poll(channel_id, poll_id(poll_value));
         return true;
     }
-    let poll_value = event.get("data").and_then(|data| data.get("poll"));
     let Some(poll) = poll_value
         .and_then(parse_poll_value)
         .or_else(|| parse_poll_value(&event))
@@ -45,7 +45,7 @@ fn ingest_poll(channel_id: &str, message: &Value) -> bool {
         return false;
     };
     if poll.status != "ACTIVE" {
-        clear_poll(channel_id);
+        clear_poll(channel_id, Some(&poll.id));
         return true;
     }
     if let Ok(mut cache) = poll_cache().lock() {
@@ -55,18 +55,26 @@ fn ingest_poll(channel_id: &str, message: &Value) -> bool {
 }
 
 /// The poll is over. Snapshots fall back to the channel's last context, so it
-/// must not live on there either.
-fn clear_poll(channel_id: &str) {
+/// must not live on there either. A newer poll stays; without an `ended` id any
+/// poll goes.
+fn clear_poll(channel_id: &str, ended: Option<&str>) {
+    let is_over = |poll: &ChannelPointsPoll| ended.is_none_or(|id| id == poll.id);
     if let Ok(mut cache) = poll_cache().lock() {
-        cache.remove(channel_id);
+        if cache.get(channel_id).is_some_and(is_over) {
+            cache.remove(channel_id);
+        }
     }
     if let Ok(mut contexts) = last_contexts().lock() {
         for context in contexts.values_mut() {
-            if context.channel_id == channel_id {
+            if context.channel_id == channel_id && context.poll.as_ref().is_some_and(is_over) {
                 context.poll = None;
             }
         }
     }
+}
+
+fn poll_id(poll: Option<&Value>) -> Option<&str> {
+    str_field(poll?, &["id", "poll_id"]).filter(|id| !id.is_empty())
 }
 
 fn ingest_prediction(channel_id: &str, message: &Value) -> bool {

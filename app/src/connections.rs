@@ -8,6 +8,7 @@ use rune::{SecretInput, Tx};
 use crate::channel_points_claim_auth::{
     self as claim_auth, ChannelPointsClaimAuthStatus, TvDeviceCodeResponse, TvDevicePoll,
 };
+use crate::device_login::DeviceLogin;
 use crate::doctor::{self, DoctorReport};
 use crate::eventsub::{self, EventSubStatus};
 use crate::host::{self, AppHandle};
@@ -29,10 +30,13 @@ pub struct Connections {
     pub device: Option<TvDeviceCodeResponse>,
     /// Polling for an abandoned device code stops.
     claims_generation: u64,
+    claims_attempt: DeviceLogin,
 
     pub raids: Option<Result<EventSubStatus, String>>,
     checked_at: Option<Instant>,
     checking: bool,
+    /// Counts session changes: a status read before one is out of date.
+    changes: u64,
 
     pub doctor: Option<DoctorReport>,
     pub doctor_busy: bool,
@@ -50,9 +54,11 @@ impl Default for Connections {
             claims_error: None,
             device: None,
             claims_generation: 0,
+            claims_attempt: DeviceLogin::default(),
             raids: None,
             checked_at: None,
             checking: false,
+            changes: 0,
             doctor: None,
             doctor_busy: false,
         }
@@ -60,6 +66,16 @@ impl Default for Connections {
 }
 
 impl Connections {
+    fn set_web(&mut self, status: TwitchWebAuthStatus) {
+        self.web = Some(Ok(status));
+        self.changes += 1;
+    }
+
+    fn set_claims(&mut self, status: ChannelPointsClaimAuthStatus) {
+        self.claims = Some(Ok(status));
+        self.changes += 1;
+    }
+
     pub fn web_ready(&self) -> bool {
         matches!(&self.web, Some(Ok(status)) if status.configured && status.playback_ready)
     }
@@ -79,6 +95,7 @@ pub fn refresh(state: &mut State) {
     if std::mem::replace(&mut state.connections.checking, true) {
         return;
     }
+    let changes = state.connections.changes;
     watching::blocking(
         &app,
         |_| {
@@ -88,9 +105,13 @@ pub fn refresh(state: &mut State) {
                 eventsub::status(),
             )
         },
-        |state, (web, claims, raids), _| {
+        move |state, (web, claims, raids), _| {
             let connections = &mut state.connections;
             connections.checking = false;
+            if connections.changes != changes {
+                refresh(state);
+                return;
+            }
             connections.checked_at = Some(Instant::now());
             connections.web = Some(web);
             connections.claims = Some(claims);
@@ -164,7 +185,7 @@ pub fn save_token(state: &mut State) {
                 Ok(status) => {
                     // Kept after a failure, so a typo can be corrected.
                     state.connections.token = SecretInput::empty().single_line();
-                    state.connections.web = Some(Ok(status));
+                    state.connections.set_web(status);
                     state.open_panel = None;
                     web_changed(state);
                 }
@@ -195,7 +216,7 @@ pub fn clear_token(state: &mut State) {
             state.connections.web_busy = false;
             match reply {
                 Ok(status) => {
-                    state.connections.web = Some(Ok(status));
+                    state.connections.set_web(status);
                     state.open_panel = None;
                     web_changed(state);
                 }
@@ -234,6 +255,8 @@ pub fn connect_claims(state: &mut State) {
     connections.claims_busy = true;
     connections.claims_error = None;
     let generation = connections.claims_generation;
+    let attempt = DeviceLogin::default();
+    connections.claims_attempt = attempt.clone();
     let fail = |state: &mut State, error: String| {
         state.connections.device = None;
         state.connections.claims_busy = false;
@@ -250,23 +273,30 @@ pub fn connect_claims(state: &mut State) {
         };
         let code = device.device_code.clone();
         let mut interval = Duration::from_secs(device.interval.max(1));
-        let mut current = apply_claims(&app, generation, move |state, tx| {
+        let opened = apply_claims(&app, generation, move |state, tx| {
             if let Err(error) = tx.open_url(&device.verification_uri) {
                 state.connections.claims_error = Some(error.to_string());
             }
             state.connections.device = Some(device);
         })
         .await;
-        while current {
+        if !opened {
+            return;
+        }
+        loop {
             tokio::time::sleep(interval).await;
-            match claim_auth::poll_device_token(&code).await {
+            // Cancelling the login ends the loop here.
+            if !apply_claims(&app, generation, |_, _| {}).await {
+                return;
+            }
+            match claim_auth::poll_device_token(&code, &attempt).await {
                 Ok(TvDevicePoll::Pending) => {}
                 Ok(TvDevicePoll::SlowDown) => {
                     interval = (interval + Duration::from_secs(5)).min(RECHECK);
                 }
                 Ok(TvDevicePoll::Done { status }) => {
                     apply_claims(&app, generation, move |state, _| {
-                        state.connections.claims = Some(Ok(status));
+                        state.connections.set_claims(status);
                         state.connections.device = None;
                         state.connections.claims_busy = false;
                         state.open_panel = None;
@@ -280,13 +310,16 @@ pub fn connect_claims(state: &mut State) {
                     return;
                 }
             }
-            current = apply_claims(&app, generation, |_, _| {}).await;
         }
     });
 }
 
 pub fn cancel_claims(state: &mut State) {
     let connections = &mut state.connections;
+    if !connections.claims_attempt.cancel() {
+        // Too late: the reply is about to show the session.
+        return;
+    }
     connections.claims_generation += 1;
     connections.claims_busy = false;
     connections.device = None;
@@ -305,7 +338,7 @@ pub fn clear_claims(state: &mut State) {
             state.connections.claims_busy = false;
             match reply {
                 Ok(status) => {
-                    state.connections.claims = Some(Ok(status));
+                    state.connections.set_claims(status);
                     state.open_panel = None;
                 }
                 Err(error) => state.connections.claims_error = Some(error),

@@ -21,7 +21,7 @@ fn device_login_transport_failures_use_recovering_http_mapping() {
 
     let poll = function_body(
         source,
-        "pub async fn poll_device_token(device_code: &str)",
+        "pub async fn poll_device_token(",
         "async fn refresh_if_needed",
     );
     assert!(poll.contains(".map_err(map_http)?;"));

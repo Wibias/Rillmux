@@ -66,14 +66,23 @@ pub fn chip(place: &Place, offset: Option<HudOffset>, width: f64) -> OverlayRect
     let right = caption.map_or(player.x + player.width, |caption| caption.x);
     let last = player.x + player.width - width - inset;
     let beside = (right - width - inset).min(last).max(player.x + inset);
+    let covers = |chip| caption.filter(|caption| overlay_rects_overlap(*caption, chip));
+    // A narrow player has no room beside the buttons, only below them.
+    let clear = |chip: OverlayRect| match covers(chip) {
+        Some(caption) => {
+            let y = caption.y + caption.height + pad;
+            keep_inside(player, OverlayRect { y, ..chip }, pad)
+        }
+        None => chip,
+    };
     let Some(offset) = offset else {
-        return keep_inside(player, at(beside, player.y + inset), pad);
+        return clear(keep_inside(player, at(beside, player.y + inset), pad));
     };
     let x = player.x + (offset.x * f64::from(player.width)).round() as i32;
     let y = player.y + (offset.y * f64::from(player.height)).round() as i32;
     let chip = keep_inside(player, at(x, y), pad);
-    if caption.is_some_and(|caption| overlay_rects_overlap(caption, chip)) {
-        return OverlayRect { x: beside, ..chip };
+    if covers(chip).is_some() {
+        return clear(OverlayRect { x: beside, ..chip });
     }
     chip
 }
@@ -197,6 +206,18 @@ mod tests {
         assert_eq!(dropped(1250, 58), rect(1104, 58, 120, 36));
         // Below them it stays where it was put.
         assert_eq!(dropped(1250, 90), rect(1250, 90, 120, 36));
+    }
+
+    #[test]
+    fn a_narrow_player_puts_the_chip_below_the_caption_buttons() {
+        let here = Place {
+            player: rect(0, 0, 300, 200),
+            ..place(Some(rect(162, 0, 138, 38)))
+        };
+        let below = rect(16, 46, 220, 36);
+        assert_eq!(chip(&here, None, 220.0), below);
+        let dropped = offset_of(here.player, rect(60, 8, 220, 36));
+        assert_eq!(chip(&here, Some(dropped), 220.0), below);
     }
 
     #[test]

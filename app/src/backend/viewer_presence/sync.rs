@@ -1,11 +1,26 @@
 // Presence sync: reconcile running workers with the requested targets.
 
+impl ViewerPresenceState {
+    /// Number a request at the moment it is made; `sync` skips all but the newest.
+    pub fn next_request(&self) -> u64 {
+        self.requests.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    pub fn is_newest(&self, request: u64) -> bool {
+        self.requests.load(Ordering::Acquire) == request
+    }
+}
+
 pub async fn sync(
     state: SharedViewerPresence,
+    request: u64,
     enabled: bool,
     targets: Vec<ViewerPresenceTarget>,
 ) -> Result<ViewerPresenceStatus, ViewerPresenceError> {
     let _sync_guard = state.sync_gate.lock().await;
+    if !state.is_newest(request) {
+        return get_status(&state);
+    }
     state.enabled.store(enabled, Ordering::Release);
 
     if !enabled {

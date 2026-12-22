@@ -45,6 +45,12 @@ pub static ALL: &[Scene] = &[
         s.streams.error = Some("network_unavailable".into());
         s.route = Route::Streams;
     }),
+    ("streams-stale", |s| {
+        followed(s);
+        s.streams = Feed::loaded(streams(40));
+        s.streams.error = Some("network_unavailable".into());
+        s.route = Route::Streams;
+    }),
     ("games", |s| {
         followed(s);
         s.games = Feed::loaded(games(30));
@@ -158,6 +164,7 @@ pub static ALL: &[Scene] = &[
     }),
     ("raid", |s| {
         followed(s);
+        s.watching.sessions = vec![session("streamer1", "ready")];
         s.raids = Raids::sample("streamer1", "streamer2");
         let (width, height) = crate::raids::SIZE;
         overlay(
@@ -374,7 +381,7 @@ fn games(count: usize) -> Vec<Game> {
     (0..count).map(game).collect()
 }
 
-fn session(channel: &str, phase: &str) -> StreamSession {
+pub fn session(channel: &str, phase: &str) -> StreamSession {
     StreamSession {
         id: channel.into(),
         channel: channel.into(),

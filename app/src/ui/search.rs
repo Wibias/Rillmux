@@ -2,7 +2,7 @@
 
 use rune::{col, el, row, Cursor, Cx, El, SurfaceFit, Tx};
 
-use super::browse::{content_width, game_layout, game_row, login_required, placeholder};
+use super::browse::{content_width, game_layout, game_row, login_required, notice, placeholder};
 use super::components::*;
 use super::stream;
 use crate::i18n::{t as tr, tf};
@@ -117,7 +117,7 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme) -> El {
         Some(panel) => body.child(panel),
         None => {
             let found = s.found_channels.items.iter();
-            body.child(
+            body.children(notice(&s.found_channels, error, t)).child(
                 col()
                     .w_full()
                     .gap(8.0)
@@ -132,7 +132,8 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme) -> El {
         None => {
             let (columns, card, height) = game_layout(width);
             let rows = s.found_games.items.chunks(columns);
-            body.children(rows.map(|games| game_row(s, games, card, height, t)))
+            body.children(notice(&s.found_games, error, t))
+                .children(rows.map(|games| game_row(s, games, card, height, t)))
         }
     };
     page.child(scroll_body("search", body))
@@ -228,6 +229,10 @@ pub fn team(s: &State, name: &str, cx: &Cx<State>, t: &Theme) -> El {
         .on_press(move |s: &mut State| s.go(Route::Channel(login.clone())))
     });
     let mut body = col().gap(16.0);
+    // Without this, members whose streams did not load look offline.
+    body = body.children(s.team_live.error.as_ref().map(|detail| {
+        error_panel(tr("routes:streamsError"), Some(detail), t).child(retry_button(t))
+    }));
     if !live.is_empty() {
         body = body
             .child(section(tr("routes:teamLive"), t))

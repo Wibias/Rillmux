@@ -453,10 +453,6 @@ fn streaming_tab(s: &State, t: &Theme) -> Vec<El> {
             ));
         }
     }
-    let number = |label: &str, draft: Draft| {
-        let label = tr(label);
-        setting_row(label, "", draft_field(s, draft, label, "0", t), t)
-    };
     rows.extend([
         check(
             "follow-raids",
@@ -485,8 +481,6 @@ fn streaming_tab(s: &State, t: &Theme) -> Vec<El> {
             t,
             |s| s.streaming.webbrowser_headless ^= true,
         ),
-        number("settings:retryStreams", Draft::RetryStreams),
-        number("settings:retryMax", Draft::RetryMax),
     ]);
     rows
 }
@@ -852,9 +846,6 @@ fn chat_tab(s: &State, t: &Theme) -> Vec<El> {
     let providers = choices([
         ("embedded", "settings:chatEmbedded"),
         ("chatterino", "settings:chatChatterino"),
-        ("browser", "settings:chatBrowser"),
-        ("chrome", "settings:chatChrome"),
-        ("custom", "settings:chatCustom"),
     ]);
     let current = s.settings.chat.provider.as_str();
     vec![

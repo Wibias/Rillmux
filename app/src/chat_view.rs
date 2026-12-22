@@ -112,8 +112,11 @@ pub fn sync(state: &mut State) {
         Some(chat) if chat.login == login => {}
         Some(chat) => {
             let loaded = chat.web.load_url(&address(&login));
+            // The old login stays after a failure, so the next second tries again.
+            if loaded.is_ok() {
+                chat.login = login;
+            }
             state.chat_error = loaded.err().map(|e| e.to_string());
-            chat.login = login;
         }
         None if state.route == Route::Watching && state.chat_error.is_none() => {
             match ChatView::open(&app, &login) {

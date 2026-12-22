@@ -2,7 +2,7 @@
 
 use rune::{col, row, Cx, El, Tx};
 
-use super::browse::{content_width, login_required, placeholder};
+use super::browse::{content_width, login_required, notice, placeholder};
 use super::components::*;
 use super::{search::section, stream};
 use crate::i18n::t as tr;
@@ -162,14 +162,17 @@ pub fn page(s: &State, login: &str, cx: &Cx<State>, t: &Theme) -> El {
     ) {
         (Some(live), _) => {
             let width = content_width(cx).min(420.0);
-            body.child(stream::card(s, live, "channel", width, t))
+            body.children(notice(&s.channel_stream, error, t))
+                .child(stream::card(s, live, "channel", width, t))
         }
         (None, panel) => body.children(panel),
     };
     body = body
         .child(notifications(s, login, t))
         .child(quality_override(s, login, t));
-    if !s.channel_teams.items.is_empty() {
+    // Until the profile is there, the list may still be another channel's.
+    let has_teams = user.is_some_and(|user| s.channel_teams.is_for(&user.id));
+    if has_teams && !s.channel_teams.items.is_empty() {
         let teams = s.channel_teams.items.iter().map(|team| {
             let name = team.team_name.clone();
             button(

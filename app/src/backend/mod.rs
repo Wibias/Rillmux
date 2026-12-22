@@ -5,6 +5,7 @@ pub(crate) mod branding;
 pub(crate) mod channel_points;
 pub(crate) mod channel_points_claim_auth;
 pub(crate) mod channel_points_realtime;
+pub(crate) mod device_login;
 pub(crate) mod diagnostics;
 pub(crate) mod dock;
 pub(crate) mod doctor;

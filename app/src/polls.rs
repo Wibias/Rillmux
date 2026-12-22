@@ -1,7 +1,7 @@
 //! Polls and predictions of the channel whose chat is in front.
 //! Port of `pollOverlay`; the cards are in `ui/polls.rs`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use rune::{TextEdit, WindowHandle};
@@ -33,8 +33,8 @@ pub struct Polls {
     pub channel: String,
     poll: Option<ChannelPointsPoll>,
     prediction: Option<ChannelPointsPrediction>,
-    /// When `poll` came in, for its countdown.
-    received: Option<Instant>,
+    /// By poll, the time left that Twitch last sent and when, for the countdown.
+    received: HashMap<String, (Option<u64>, Instant)>,
     /// Closed by the user or over; not shown again.
     dismissed: HashSet<String>,
     /// Kept because Twitch reports a placed prediction late.
@@ -57,8 +57,8 @@ impl Polls {
     }
 
     pub fn poll_seconds(&self) -> Option<u64> {
-        let left = self.poll.as_ref()?.remaining_seconds?;
-        Some(left.saturating_sub(self.received?.elapsed().as_secs()))
+        let (left, at) = self.received.get(&self.poll.as_ref()?.id)?;
+        Some((*left)?.saturating_sub(at.elapsed().as_secs()))
     }
 
     pub fn prediction(&self) -> Option<&ChannelPointsPrediction> {
@@ -72,10 +72,14 @@ impl Polls {
     }
 
     fn receive(&mut self, snapshot: &ChannelPointsSnapshot) {
-        let countdown = |poll: &ChannelPointsPoll| (poll.id.clone(), poll.remaining_seconds);
-        // The backend repeats what Twitch last pushed; the countdown goes on.
-        if self.poll.as_ref().map(countdown) != snapshot.poll.as_ref().map(countdown) {
-            self.received = Some(Instant::now());
+        if let Some(poll) = &snapshot.poll {
+            let left = poll.remaining_seconds;
+            // The backend repeats what Twitch last pushed, also after a visit to
+            // another channel; the countdown goes on.
+            if self.received.get(&poll.id).map(|(known, _)| *known) != Some(left) {
+                self.received
+                    .insert(poll.id.clone(), (left, Instant::now()));
+            }
         }
         self.poll.clone_from(&snapshot.poll);
         self.prediction.clone_from(&snapshot.prediction);
@@ -94,11 +98,14 @@ impl Polls {
         poll: Option<ChannelPointsPoll>,
         prediction: Option<ChannelPointsPrediction>,
     ) -> Self {
+        let received = poll.iter().map(|poll: &ChannelPointsPoll| {
+            (poll.id.clone(), (poll.remaining_seconds, Instant::now()))
+        });
         Self {
+            received: received.collect(),
             channel: channel.into(),
             poll,
             prediction,
-            received: Some(Instant::now()),
             stake: TextEdit::new("100"),
             ..Self::default()
         }
@@ -343,7 +350,9 @@ fn finished(state: &mut State, login: &str, reply: Result<ChannelPointsSnapshot,
             receive(state, login, &snapshot);
             state.points.receive(login, snapshot);
         }
-        Err(error) => state.polls.error = Some(error),
+        // Not over the polls of a channel shown since.
+        Err(error) if state.polls.channel == login => state.polls.error = Some(error),
+        Err(_) => {}
     }
 }
 
@@ -351,6 +360,18 @@ fn finished(state: &mut State, login: &str, reply: Result<ChannelPointsSnapshot,
 mod tests {
     use super::*;
     use crate::ui::scenes;
+
+    #[test]
+    fn a_late_error_is_not_shown_on_another_channel() {
+        let mut state = State::default();
+        state.polls = Polls::sample("b", None, None);
+        state.polls.busy = true;
+        finished(&mut state, "a", Err("no".into()));
+        assert!(!state.polls.busy);
+        assert_eq!(state.polls.error, None);
+        finished(&mut state, "b", Err("no".into()));
+        assert_eq!(state.polls.error.as_deref(), Some("no"));
+    }
 
     #[test]
     fn a_placed_prediction_survives_a_late_snapshot() {
@@ -379,17 +400,21 @@ mod tests {
         let mut snapshot = scenes::snapshot("a", 1000, Vec::new());
         let mut poll = scenes::poll();
         poll.remaining_seconds = Some(30);
+        let id = poll.id.clone();
         snapshot.poll = Some(poll);
         let mut polls = Polls::default();
         polls.receive(&snapshot);
-        let earlier = Instant::now().checked_sub(Duration::from_secs(10));
-        polls.received = earlier;
+        let earlier = polls.received[&id];
         polls.receive(&snapshot);
-        assert_eq!(polls.received, earlier);
+        assert_eq!(polls.received[&id], earlier);
+        // Nor does a visit to another channel, which clears the poll.
+        polls.poll = None;
+        polls.receive(&snapshot);
+        assert_eq!(polls.received[&id], earlier);
         // Twitch sent a new time.
         snapshot.poll.as_mut().unwrap().remaining_seconds = Some(25);
         polls.receive(&snapshot);
-        assert_ne!(polls.received, earlier);
+        assert_eq!(polls.received[&id].0, Some(25));
     }
 
     #[test]

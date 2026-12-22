@@ -5,6 +5,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::branding::{KEYRING_SERVICE, KEYRING_SERVICE_LEGACY};
+use crate::device_login::DeviceLogin;
 use crate::http::{reset_on_transport, shared_client};
 
 const USER: &str = "twitch-channel-points-tv-oauth";
@@ -254,11 +255,6 @@ fn tv_request(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         .header("X-Device-Id", device_id())
 }
 
-fn pending_device_code() -> &'static Mutex<Option<String>> {
-    static VALUE: OnceLock<Mutex<Option<String>>> = OnceLock::new();
-    VALUE.get_or_init(|| Mutex::new(None))
-}
-
 pub fn get_status() -> Result<ChannelPointsClaimAuthStatus, ChannelPointsClaimAuthError> {
     status_cache()
         .lock()
@@ -287,9 +283,6 @@ pub async fn start_device_flow() -> Result<TvDeviceCodeResponse, ChannelPointsCl
         )));
     }
     let body = response.json::<DeviceCodeBody>().await?;
-    if let Ok(mut pending) = pending_device_code().lock() {
-        *pending = Some(body.device_code.clone());
-    }
     Ok(body.into())
 }
 
@@ -317,17 +310,8 @@ async fn validate_token(token: &str) -> Result<ValidateBody, ChannelPointsClaimA
 
 pub async fn poll_device_token(
     device_code: &str,
+    login: &DeviceLogin,
 ) -> Result<TvDevicePoll, ChannelPointsClaimAuthError> {
-    let expected = pending_device_code()
-        .lock()
-        .ok()
-        .and_then(|pending| pending.clone());
-    if expected.as_deref() != Some(device_code) {
-        return Err(ChannelPointsClaimAuthError::Message(
-            "Bonus-claim TV device login is not active".into(),
-        ));
-    }
-
     let response = tv_request(shared_client().post(TOKEN_URL))
         .form(&[
             ("client_id", TV_CLIENT_ID),
@@ -377,9 +361,10 @@ pub async fn poll_device_token(
         login: validate.login,
         device_id: device_id().to_string(),
     };
-    save_auth(&stored)?;
-    if let Ok(mut pending) = pending_device_code().lock() {
-        *pending = None;
+    if !login.store(|| save_auth(&stored))? {
+        return Err(ChannelPointsClaimAuthError::Message(
+            "Bonus-claim TV login was cancelled".into(),
+        ));
     }
     let status = status_from(Some(&stored));
     remember_status(status.clone())?;
@@ -388,9 +373,6 @@ pub async fn poll_device_token(
 
 pub fn clear() -> Result<ChannelPointsClaimAuthStatus, ChannelPointsClaimAuthError> {
     clear_auth()?;
-    if let Ok(mut pending) = pending_device_code().lock() {
-        *pending = None;
-    }
     let status = status_from(None);
     remember_status(status.clone())?;
     Ok(status)

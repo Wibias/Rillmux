@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::host::{self, AppHandle, HostExt};
 use crate::state::State;
-use crate::streaming::{self, OverlayRect};
+use crate::streaming::{self, OverlayRect, StreamSession};
 use crate::twitch::{self, Stream};
 use crate::{diagnostics, overlay_window, watching};
 
@@ -27,9 +27,20 @@ pub struct Raid {
     to_user_id: String,
     remaining_seconds: Option<u64>,
     kind: Option<String>,
+    /// The stream went offline by itself, as it does soon after a raid.
+    #[serde(skip)]
+    source_ended: bool,
 }
 
 impl Raid {
+    /// Not once the user has closed the raiding stream.
+    fn is_wanted(&self, sessions: &[StreamSession]) -> bool {
+        self.source_ended
+            || sessions
+                .iter()
+                .any(|s| s.channel.eq_ignore_ascii_case(&self.from_channel))
+    }
+
     fn key(&self) -> (String, String) {
         (
             self.from_channel.to_lowercase(),
@@ -87,10 +98,25 @@ impl Raids {
         None
     }
 
-    /// Restart the countdown if another raid moved to the front.
     fn drop_raid(&mut self, key: &(String, String)) {
+        self.retain(|raid| raid.key() != *key);
+    }
+
+    /// Drop the raids whose stream the user closed.
+    fn follow_sessions(&mut self, sessions: &[StreamSession]) {
+        for raid in &mut self.queue {
+            // One that ended stays listed for a few seconds, a closed one does not.
+            raid.source_ended |= sessions
+                .iter()
+                .any(|s| !s.running && s.channel.eq_ignore_ascii_case(&raid.from_channel));
+        }
+        self.retain(|raid| raid.is_wanted(sessions));
+    }
+
+    /// Restart the countdown if another raid moved to the front.
+    fn retain(&mut self, keep: impl Fn(&Raid) -> bool) {
         let first = self.queue.first().map(Raid::key);
-        self.queue.retain(|raid| raid.key() != *key);
+        self.queue.retain(keep);
         if self.queue.first().map(Raid::key) != first {
             self.follow_at = None;
         }
@@ -147,9 +173,14 @@ pub fn second(state: &mut State) -> bool {
         return false;
     }
     if !state.settings.streaming.follow_raids {
-        state.raids.queue.clear();
+        state.raids.retain(|_| false);
         show(state);
-    } else if state.raids.follow_at.is_some_and(|at| at <= Instant::now()) {
+        return true;
+    }
+    state.raids.follow_sessions(&state.watching.sessions);
+    // Closes the prompt or moves on to the next raid, if the first one went.
+    show(state);
+    if state.raids.follow_at.is_some_and(|at| at <= Instant::now()) {
         answer(state, true);
     }
     true
@@ -233,6 +264,9 @@ fn follow(state: &mut State, raid: Raid) {
         let target = target(&raid).await;
         app.ui().update(move |state, _| {
             state.raids.following = false;
+            if !raid.is_wanted(&state.watching.sessions) {
+                return;
+            }
             watching::replace(state, &raid.from_channel, target);
         });
     });
@@ -295,6 +329,34 @@ mod tests {
         raids.receive(raid("c", "d", "start"));
         raids.drop_raid(&("a".into(), "b".into()));
         assert!(raids.follow_at.is_none());
+    }
+
+    #[test]
+    fn closing_the_raiding_stream_drops_its_raid() {
+        let mut raids = Raids::sample("A", "b");
+        let mut source = crate::ui::scenes::session("a", "ready");
+        raids.follow_sessions(std::slice::from_ref(&source));
+        assert_eq!(raids.queue.len(), 1);
+        raids.follow_sessions(&[]);
+        assert!(raids.queue.is_empty());
+        assert!(raids.follow_at.is_none());
+
+        // A stream that ended by itself is still followed.
+        let mut raids = Raids::sample("A", "b");
+        source.running = false;
+        raids.follow_sessions(&[source]);
+        raids.follow_sessions(&[]);
+        assert_eq!(raids.queue.len(), 1);
+    }
+
+    #[test]
+    fn turning_raids_off_stops_the_countdown() {
+        let mut state = State::default();
+        state.raids = Raids::sample("a", "b");
+        state.settings.streaming.follow_raids = false;
+        assert!(second(&mut state));
+        assert!(state.raids.queue.is_empty());
+        assert!(state.raids.follow_at.is_none());
     }
 
     #[test]

@@ -50,7 +50,7 @@ pub fn layout_select(s: &State, t: &Theme) -> El {
         |s, picked| {
             let layout = Layout::parse(picked);
             let capacity = layout.capacity();
-            if s.watching.running().len() > capacity {
+            if s.watching.open_channels().len() > capacity {
                 s.watching.error = Some(format!(
                     "Layout holds {capacity} streams. Stop extras first."
                 ));

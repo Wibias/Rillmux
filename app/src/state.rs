@@ -88,13 +88,14 @@ impl Users {
         }
         let Ok(users) = reply else { return };
         let now = Instant::now();
+        let mut unknown: HashSet<_> = asked.iter().cloned().collect();
         for user in users {
-            self.known.insert(user.login.to_lowercase(), (user, now));
+            let login = user.login.to_lowercase();
+            unknown.remove(&login);
+            self.known.insert(login, (user, now));
         }
-        let unknown = asked
-            .iter()
-            .filter(|login| !self.known.contains_key(*login));
-        self.missing.extend(unknown.cloned());
+        self.known.retain(|login, _| !unknown.contains(login));
+        self.missing.extend(unknown);
     }
 }
 
@@ -147,6 +148,8 @@ pub struct State {
 
     pub route: Route,
     back: Vec<Route>,
+    /// The page's endless list is scrolled close to its end.
+    pub near_end: bool,
     pub users: Users,
 
     pub followed: Feed<Stream>,
@@ -359,13 +362,7 @@ impl State {
         if self.route == route {
             return;
         }
-        if let Route::Channel(login) = &route {
-            let channel = self.settings.channels.get(&login.to_lowercase());
-            let quality = channel.and_then(|channel| channel.quality.clone());
-            self.channel_quality = TextEdit::new(quality.unwrap_or_default());
-        }
-        self.open_panel = None;
-        let previous = std::mem::replace(&mut self.route, route);
+        let previous = self.show(route);
         self.back.push(previous);
         self.back.drain(..self.back.len().saturating_sub(50));
         self.slot_drag = None;
@@ -379,10 +376,21 @@ impl State {
 
     pub fn go_back(&mut self) {
         if let Some(route) = self.back.pop() {
-            self.open_panel = None;
-            self.route = route;
+            self.show(route);
             self.ensure();
         }
+    }
+
+    /// Switch the page and return the one before it.
+    fn show(&mut self, route: Route) -> Route {
+        if let Route::Channel(login) = &route {
+            let channel = self.settings.channels.get(&login.to_lowercase());
+            let quality = channel.and_then(|channel| channel.quality.clone());
+            self.channel_quality = TextEdit::new(quality.unwrap_or_default());
+        }
+        self.open_panel = None;
+        self.near_end = false;
+        std::mem::replace(&mut self.route, route)
     }
 
     /// Drop everything loaded for the account that signed out.
@@ -471,12 +479,7 @@ impl State {
             }
             Route::Team(name) => {
                 team_source(&app, name).ensure(self);
-                let members = self.team.items.first().and_then(|team| team.users.as_ref());
-                let ids: Vec<_> = members
-                    .into_iter()
-                    .flatten()
-                    .map(|member| member.user_id.clone())
-                    .collect();
+                let ids = self.team_members();
                 if !ids.is_empty() {
                     team_live_source(&app, ids).ensure(self);
                 }
@@ -512,7 +515,13 @@ impl State {
                 categories_source(&app, self.searched.clone()).reload(self);
             }
             Route::Channel(login) => channel_source(&app, login).reload(self),
-            Route::Team(name) => team_source(&app, name).reload(self),
+            Route::Team(name) => {
+                team_source(&app, name).reload(self);
+                let ids = self.team_members();
+                if !ids.is_empty() {
+                    team_live_source(&app, ids).reload(self);
+                }
+            }
             Route::Multistream if self.ms_query.chars().count() >= 2 => {
                 ms_source(&app, self.ms_query.clone()).reload(self);
             }
@@ -528,6 +537,21 @@ impl State {
             Route::Game { id, .. } => self.game_source(&app, id).load_more(self),
             _ => {}
         }
+    }
+
+    /// Load more for a list that was already near its end when it could not.
+    /// Only once: the list reports where it is again when it has grown.
+    pub fn load_near_end(&mut self) {
+        if std::mem::take(&mut self.near_end) {
+            self.load_more();
+        }
+    }
+
+    /// User ids of the open team.
+    fn team_members(&self) -> Vec<String> {
+        let members = self.team.items.first().and_then(|team| team.users.as_ref());
+        let ids = members.into_iter().flatten();
+        ids.map(|member| member.user_id.clone()).collect()
     }
 
     pub fn multistream(&self) -> bool {
@@ -593,8 +617,12 @@ impl State {
         let app = app.clone();
         host::spawn(async move {
             if let Ok(viewers) = twitch::game_viewers(ids).await {
-                app.ui()
-                    .update(|state, _| state.game_viewers.extend(viewers));
+                app.ui().update(move |state, _| {
+                    // It covers every category unless more have loaded since.
+                    if state.game_viewers_for == count {
+                        state.game_viewers = viewers;
+                    }
+                });
             }
         });
     }
@@ -746,6 +774,34 @@ mod tests {
         users.receive(&["a".into(), "ghost".into()], Ok(vec![user]));
         assert!(users.get("a").is_some());
         assert!(ask(&mut users).is_empty());
+    }
+
+    #[test]
+    fn a_profile_that_is_gone_is_forgotten() {
+        let mut users = Users::default();
+        let user = User {
+            login: "a".into(),
+            ..User::default()
+        };
+        users.receive(&["a".into()], Ok(vec![user]));
+        users.receive(&["a".into()], Err("offline".into()));
+        assert!(users.get("a").is_some());
+        users.receive(&["a".into()], Ok(Vec::new()));
+        assert!(users.get("a").is_none());
+        assert!(users.take_wanted(["a".to_owned()]).is_empty());
+    }
+
+    #[test]
+    fn going_back_to_a_channel_shows_its_quality() {
+        let mut state = State::default();
+        state
+            .settings
+            .edit_channel("a", |channel| channel.quality = Some("720p".into()));
+        state.go(Route::Channel("a".into()));
+        state.go(Route::Channel("b".into()));
+        assert_eq!(state.channel_quality.text, "");
+        state.go_back();
+        assert_eq!(state.channel_quality.text, "720p");
     }
 
     #[test]

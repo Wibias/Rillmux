@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use rune::{Image, ImageCache, ImageId, Waker};
 use tokio::sync::Semaphore;
@@ -18,6 +19,9 @@ const MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// Small pictures keep this many pixels per point: sharp up to 200% scaling.
 const SMALL_SCALE: f32 = 2.0;
 
+/// A failed download is tried again by the first frame after this long.
+const RETRY: Duration = Duration::from_secs(30);
+
 type Bytes = Arc<[u8]>;
 
 /// A finished download on its way to the UI thread.
@@ -26,7 +30,8 @@ struct Arrival {
     url: String,
     /// For a small picture, its longer side in points.
     size: Option<f32>,
-    bytes: Bytes,
+    /// Nothing if the download failed.
+    bytes: Option<Bytes>,
 }
 
 type Inbox = Arc<Mutex<Vec<Arrival>>>;
@@ -34,9 +39,10 @@ type Inbox = Arc<Mutex<Vec<Arrival>>>;
 #[derive(Default)]
 struct Slot {
     shown: Option<Image>,
-    /// The newest URL asked for. One that failed stays: asking again every
-    /// frame would not help.
+    /// The newest URL asked for.
     latest: Option<String>,
+    /// When to ask for `latest` again, after its download failed.
+    retry_at: Option<Instant>,
     /// Its image until that is decoded. The cache forgets an image that nobody
     /// holds.
     decoding: Option<Image>,
@@ -134,17 +140,16 @@ impl Images {
         self.load(slot.clone(), url, |loader, _| {
             let (url, inbox, waker) = (url.to_owned(), self.inbox.clone(), loader.waker.clone());
             host::spawn(async move {
-                if let Some(bytes) = download(&url).await {
-                    let mut inbox = inbox.lock().unwrap_or_else(|e| e.into_inner());
-                    inbox.push(Arrival {
-                        slot,
-                        url,
-                        size,
-                        bytes,
-                    });
-                    drop(inbox);
-                    waker();
-                }
+                let bytes = download(&url).await;
+                let mut inbox = inbox.lock().unwrap_or_else(|e| e.into_inner());
+                inbox.push(Arrival {
+                    slot,
+                    url,
+                    size,
+                    bytes,
+                });
+                drop(inbox);
+                waker();
             });
         })
     }
@@ -160,9 +165,13 @@ impl Images {
             // Unless a newer one was asked for meanwhile.
             let slot = slots.get_mut(&done.slot);
             if let Some(slot) = slot.filter(|slot| slot.latest.as_ref() == Some(&done.url)) {
+                let Some(bytes) = done.bytes else {
+                    slot.retry_at = Some(Instant::now() + RETRY);
+                    continue;
+                };
                 slot.decoding = Some(match done.size {
-                    Some(size) => loader.cache.load_scaled(done.bytes, size, SMALL_SCALE),
-                    None => loader.cache.load_keyed(image_id(&done.url), done.bytes),
+                    Some(size) => loader.cache.load_scaled(bytes, size, SMALL_SCALE),
+                    None => loader.cache.load_keyed(image_id(&done.url), bytes),
                 });
             }
         }
@@ -184,8 +193,10 @@ impl Images {
             slots.clear();
         }
         let slot = slots.entry(slot).or_default();
-        if slot.latest.as_deref() != Some(url) {
+        let retry = slot.retry_at.is_some_and(|at| at <= Instant::now());
+        if retry || slot.latest.as_deref() != Some(url) {
             slot.latest = Some(url.to_owned());
+            slot.retry_at = None;
             slot.decoding = None;
             request(loader, slot);
         }
@@ -197,7 +208,6 @@ impl Images {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
 
     static ICON: &[u8] = include_bytes!("../assets/32x32.png");
 
@@ -234,7 +244,7 @@ mod tests {
             slot: "preview".into(),
             url: url.into(),
             size,
-            bytes: ICON.into(),
+            bytes: Some(ICON.into()),
         });
     }
 
@@ -269,6 +279,32 @@ mod tests {
         assert!(images.slots.borrow()["preview"].decoding.is_none());
         deliver(&images, "preview?2", None);
         wait(&images);
+    }
+
+    #[test]
+    fn a_failed_download_is_tried_again_later_and_once() {
+        let images = Images::new(Arc::new(|| {}));
+        let asked = std::cell::Cell::new(0);
+        let ask = || images.load("preview".into(), "url", |_, _| asked.set(asked.get() + 1));
+        ask();
+        images.inbox.lock().unwrap().push(Arrival {
+            slot: "preview".into(),
+            url: "url".into(),
+            size: None,
+            bytes: None,
+        });
+        images.arrived();
+        ask();
+        assert_eq!(asked.get(), 1);
+        images
+            .slots
+            .borrow_mut()
+            .get_mut("preview")
+            .unwrap()
+            .retry_at = Some(Instant::now());
+        ask();
+        ask();
+        assert_eq!(asked.get(), 2);
     }
 
     #[test]

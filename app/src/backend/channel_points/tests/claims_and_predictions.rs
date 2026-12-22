@@ -355,7 +355,11 @@ fn an_ended_poll_leaves_the_last_context_too() {
         },
     );
     assert!(cached_snapshot("endedpoll").unwrap().poll.is_some());
-    ingest_pubsub("polls.89", &json!({ "type": "POLL_COMPLETE" }));
+    // The end of an older poll can arrive late.
+    let ended = |id: &str| json!({ "type": "POLL_COMPLETE", "data": { "poll": { "id": id } } });
+    ingest_pubsub("polls.89", &ended("poll-88"));
+    assert!(cached_snapshot("endedpoll").unwrap().poll.is_some());
+    ingest_pubsub("polls.89", &ended("poll-89"));
     assert!(cached_snapshot("endedpoll").unwrap().poll.is_none());
 }
 

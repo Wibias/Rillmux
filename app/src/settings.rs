@@ -52,10 +52,11 @@ choice!(
     /// How a newly opened stream treats the ones already running.
     OpenMode { Independent = "independent", Multistream = "multistream"; Seamless = "seamless" }
 );
-choice!(ChatProvider {
-    Chatterino = "chatterino", Browser = "browser", Chrome = "chrome", Custom = "custom";
-    Embedded = "embedded"
-});
+choice!(
+    /// The 0.5 app also offered a browser, Chrome and "custom", which never
+    /// opened a chat. A file that names one of them gets the built-in chat.
+    ChatProvider { Chatterino = "chatterino"; Embedded = "embedded" }
+);
 choice!(PlayerId {
     Vlc = "vlc", Mpc = "mpc", PotPlayer = "potplayer", Custom = "custom"; Mpv = "mpv"
 });
@@ -154,6 +155,7 @@ pub struct Streaming {
     pub webbrowser: bool,
     pub webbrowser_headless: bool,
     pub webbrowser_executable: String,
+    /// Neither has ever had an effect; kept because the file has them.
     pub retry_streams: f64,
     pub retry_max: f64,
     pub player_no_close: bool,

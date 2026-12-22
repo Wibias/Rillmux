@@ -2,7 +2,7 @@
 
 use rune::{col, row, spacer, Cx, El, PopupItem, PopupMenu, ScrollSpec, Tx};
 
-use super::browse::{content_width, login_required, placeholder};
+use super::browse::{content_width, login_required, notice, placeholder};
 use super::components::*;
 use super::stream;
 use crate::followed::{arrange, page_buttons, paginate, visible_count, Arranged, Paging};
@@ -353,16 +353,12 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
     if let Some(panel) = placeholder(feed, error, tr("routes:followedEmpty"), width, t) {
         return page.child(body.child(panel));
     }
-    let notice = match &feed.error {
-        Some(detail) if feed.partial => Some((tr("routes:followedPartial"), detail)),
-        Some(detail) => Some((error, detail)),
-        None => None,
+    let message = if feed.partial {
+        tr("routes:followedPartial")
+    } else {
+        error
     };
-    let body = body.children(notice.map(|(message, detail)| {
-        error_panel(message, Some(detail), t)
-            .child(retry_button(t))
-            .mb(12.0)
-    }));
+    let body = body.children(notice(feed, message, t).map(|notice| notice.mb(12.0)));
 
     let gui = &s.settings.gui;
     let Arranged { pinned, rest } = arrange(

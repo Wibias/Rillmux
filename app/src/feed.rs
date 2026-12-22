@@ -271,6 +271,10 @@ where
                 if feed.generation == generation {
                     feed.finish(span, reply);
                     state.ensure();
+                    // A refresh turns away a list that asks for more meanwhile.
+                    if span != Span::More {
+                        state.load_near_end();
+                    }
                 }
             });
         });

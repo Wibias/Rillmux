@@ -177,6 +177,11 @@ pub fn start_stream(
                 .spawn()
             {
                 let job = assign_job(&mpv_child);
+                // Without Rillmux nothing would keep the file from growing.
+                let ends_with_app = |job| process_job::end_with_app(job, true);
+                let rewind_disk_bytes = req
+                    .rewind_disk_bytes
+                    .filter(|_| job.as_ref().is_some_and(ends_with_app));
                 fast_pid = Some(mpv_child.id());
                 // Idle window is otherwise empty until the stream attaches.
                 // show-text repaints immediately; osd-msg1 does not.
@@ -208,6 +213,7 @@ pub fn start_stream(
                     port,
                     player_path: player_path.clone(),
                     fallback_argv: dock_argv,
+                    rewind_disk_bytes,
                     volume: effective_volume,
                     fired: Arc::new(AtomicBool::new(false)),
                     goodbye: Arc::new(AtomicBool::new(false)),

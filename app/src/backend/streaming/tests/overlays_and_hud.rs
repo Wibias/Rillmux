@@ -350,3 +350,126 @@ fn catch_up_uses_hysteresis_around_the_buffered_lead() {
     assert!(!catch_up_should_engage(false, -1.0));
     assert!(!catch_up_should_engage(true, f64::NAN));
 }
+
+fn cache_state(file: u64, index: u64, start: f64, end: f64) -> CacheState {
+    CacheState {
+        file,
+        index,
+        ahead: 0,
+        start,
+        end,
+    }
+}
+
+#[test]
+fn the_rewind_file_keeps_the_newest_part_within_its_limit() {
+    let mut rolling = RollingFile::new(1000);
+    let mut index_limit = u64::MAX;
+    for second in 1..=100_u64 {
+        // 50 bytes and 1 byte of index a second, and mpv obeys the limit.
+        let index = second.min(index_limit);
+        let now = cache_state(second * 50, index, (second - index) as f64, second as f64);
+        let RollingStep::Keep {
+            free_to,
+            index_limits,
+        } = rolling.step(&now)
+        else {
+            panic!("{second}: {rolling:?}");
+        };
+        if let Some((all, behind)) = index_limits {
+            assert_eq!(all, behind);
+            index_limit = all;
+        }
+        if let Some(to) = free_to {
+            // What mpv can still seek to is never handed back.
+            assert!(to as f64 <= now.start * 50.0);
+            rolling.freed = to;
+        }
+        assert!(rolling.on_disk(&now) <= 1100, "{second}: {rolling:?}");
+    }
+    assert!(rolling.freed > 3900, "{}", rolling.freed);
+}
+
+#[test]
+fn video_ahead_of_playback_counts_against_the_rewind_file() {
+    let now = CacheState {
+        ahead: 30,
+        ..cache_state(1000, 50, 0.0, 20.0)
+    };
+    let step = RollingFile::new(1000).step(&now);
+    let index_limits = Some((48, 18));
+    assert!(
+        matches!(step, RollingStep::Keep { index_limits: limits, .. } if limits == index_limits)
+    );
+}
+
+#[test]
+fn a_clock_that_goes_back_or_a_full_disk_frees_nothing() {
+    let mut rolling = RollingFile::new(1000);
+    rolling.step(&cache_state(500, 10, 1000.0, 1010.0));
+    // A little back is only the order of the packets.
+    let step = rolling.step(&cache_state(550, 11, 1000.0, 1009.0));
+    assert!(matches!(step, RollingStep::Keep { free_to: None, .. }));
+    let step = rolling.step(&cache_state(550, 12, 1000.0, 1010.8));
+    assert!(matches!(step, RollingStep::Keep { .. }), "sound, not video");
+    let step = rolling.step(&cache_state(550, 12, 1000.0, 1011.6));
+    assert_eq!(step, RollingStep::Stalled);
+    let step = rolling.step(&cache_state(600, 13, 1000.0, 5.0));
+    assert_eq!(step, RollingStep::Jumped);
+}
+
+#[cfg(windows)]
+#[test]
+fn cleaning_the_rewind_files_does_not_follow_links() {
+    let base = std::env::temp_dir().join(format!("rillmux-link-{}", Uuid::new_v4()));
+    let (root, elsewhere) = (base.join("root"), base.join("elsewhere"));
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&elsewhere).unwrap();
+    let file = elsewhere.join("mpv-cache-1.dat");
+    fs::write(&file, "keep").unwrap();
+    let link = root.join("link");
+    let made = Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .args([&link, &elsewhere])
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    clean_disk_rewind(&root);
+    clean_disk_rewind(&link);
+    assert!(file.exists());
+    fs::remove_dir(&link).unwrap();
+    fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn the_state_of_the_rewind_file_is_read_from_mpv() {
+    let mut state = serde_json::json!({
+        "seekable-ranges": [{ "start": 8.0, "end": 20.0 }],
+        "cache-end": 20.0,
+        "reader-pts": 7.0,
+        "total-bytes": 5,
+        "file-cache-bytes": 100,
+    });
+    let read = CacheState::read(&state);
+    assert_eq!(read, Some(Ok(cache_state(100, 5, 7.0, 20.0))));
+    state["file-cache-bytes"].take();
+    assert_eq!(CacheState::read(&state), Some(Err(())), "no file");
+    assert_eq!(CacheState::read(&serde_json::json!({})), None);
+}
+
+#[test]
+fn a_rewind_file_left_behind_goes_and_one_in_use_stays() {
+    let root = std::env::temp_dir().join(format!("rillmux-test-{}", Uuid::new_v4()));
+    for name in ["left", "used"] {
+        fs::create_dir_all(root.join(name)).unwrap();
+        fs::write(root.join(name).join("mpv-cache-1.dat"), "video").unwrap();
+    }
+    let used = fs::File::open(root.join("used/mpv-cache-1.dat")).unwrap();
+    clean_disk_rewind(&root);
+    assert!(!root.join("left").exists());
+    assert!(root.join("used/mpv-cache-1.dat").exists());
+    drop(used);
+    clean_disk_rewind(&root);
+    assert!(!root.join("used").exists());
+    fs::remove_dir(&root).unwrap();
+}

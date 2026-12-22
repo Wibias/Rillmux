@@ -4,7 +4,8 @@ use rune::{App, AppSpec, Env, Key, KeyEvent, Mods, Runtime};
 
 use super::scenes;
 use crate::feed::Feed;
-use crate::settings::{FollowedView, OpenMode};
+use crate::settings::{DiskLimit, FollowedView, OpenMode, PlayerInput, RewindStore};
+use crate::settings_form::Tab;
 use crate::state::{Route, State};
 
 type Rt = Runtime<State>;
@@ -335,4 +336,67 @@ fn a_stream_is_looked_up_only_while_the_pointer_rests_on_it() {
     rt.pointer_move(2.0, 2.0);
     settle(&mut rt);
     assert_eq!(rt.state.watching.hovered, None);
+}
+
+#[test]
+fn choosing_the_rewind_buffer_moves_nothing() {
+    let mut rt = open(|s| {
+        s.route = Route::Settings;
+        s.form.tab = Tab::Player;
+    });
+    let below = rect(&rt, "volume-mode");
+    assert!(below.is_some());
+    click(&mut rt, "mpv-rewind-store");
+    rt.resolve_popup(Some("disk")).unwrap();
+    settle(&mut rt);
+    assert_eq!(rect(&rt, "volume-mode"), below);
+    click(&mut rt, "mpv-rewind");
+    rt.resolve_popup(Some("25")).unwrap();
+    settle(&mut rt);
+    assert_eq!(
+        rt.state.settings.player.mpv.rewind_disk,
+        DiskLimit::TwentyFive
+    );
+    assert_eq!(rect(&rt, "volume-mode"), below);
+    click(&mut rt, "mpv-cache");
+    assert!(!rt.state.settings.player.mpv.cache_rewind);
+    assert_eq!(rect(&rt, "volume-mode"), below);
+}
+
+#[test]
+fn an_input_the_disk_cannot_use_is_explained() {
+    let rt = open(|s| {
+        s.route = Route::Settings;
+        s.form.tab = Tab::Player;
+        s.settings.player.mpv.rewind_store = RewindStore::Disk;
+    });
+    assert!(shows(&rt, "10 GB on disk"));
+    let below = rect(&rt, "volume-mode");
+    let mut rt = open(|s| {
+        s.route = Route::Settings;
+        s.form.tab = Tab::Player;
+        s.settings.player.mpv.rewind_store = RewindStore::Disk;
+        s.settings.player.input = PlayerInput::Http;
+    });
+    assert!(shows(&rt, "Disk only works while Player input"));
+    assert!(shows(&rt, "60 MB memory"), "what really happens");
+    assert_eq!(rect(&rt, "volume-mode"), below);
+    click(&mut rt, "mpv-rewind-store");
+    assert!(rt.popup_menu().is_none());
+}
+
+#[test]
+fn the_disk_calculator_follows_its_answers() {
+    let mut rt = open(|s| {
+        s.route = Route::Settings;
+        s.form.tab = Tab::Player;
+    });
+    click(&mut rt, "disk-help");
+    assert!(shows(&rt, "At most 10.0 GB"), "the limit");
+    assert!(shows(&rt, "up to 2.7 hours. Takes about 162 MB"));
+    assert!(shows(&rt, "14.4 GB"), "4 hours of one stream at 8 Mbit/s");
+    click(&mut rt, "disk-streams-2");
+    click(&mut rt, "disk-hours-1");
+    click(&mut rt, "disk-mbit-6");
+    assert!(shows(&rt, "At most 5.4 GB"), "still below the limit");
 }

@@ -29,6 +29,8 @@ pub struct LaunchRequest {
     pub player_no_close: Option<bool>,
     /// Opt-in: raise mpv speed while the stream is behind live, then restore.
     pub auto_catch_up: Option<bool>,
+    /// Keep the rewind buffer in a file of at most this many bytes.
+    pub rewind_disk_bytes: Option<u64>,
     /// last | max | custom. New clients always send this.
     pub volume_mode: Option<String>,
     pub volume_custom: Option<f64>,
@@ -218,6 +220,7 @@ struct FastPlayerCtx {
     player_path: PathBuf,
     /// Dock argv for the fallback respawn (IPC failed): mpv <args> <url>.
     fallback_argv: Vec<String>,
+    rewind_disk_bytes: Option<u64>,
     /// `--volume=` target from the composed args (booster aware).
     volume: f64,
     /// Guards one-time loadfile across the stdout/stderr watcher threads.
@@ -279,12 +282,10 @@ fn mpv_ensure_audible(pipe: &str, volume: f64) {
     );
 }
 
-/// Read a numeric mpv property over IPC (e.g. volume, demuxer-cache-time).
-/// Returns None when the pipe is unavailable or mpv reports no number.
+/// Read an mpv property over IPC.
+/// Returns None when the pipe is unavailable or mpv has no value.
 #[cfg(windows)]
-fn mpv_get_property_f64(pipe: &str, property: &str) -> Option<f64> {
-    use std::fs::OpenOptions;
-    use std::io::{BufRead, BufReader, Write};
+fn mpv_get_property(pipe: &str, property: &str) -> Option<serde_json::Value> {
     let mut file = OpenOptions::new().read(true).write(true).open(pipe).ok()?;
     let msg = serde_json::json!({ "command": ["get_property", property] }).to_string() + "\n";
     file.write_all(msg.as_bytes()).ok()?;
@@ -299,13 +300,18 @@ fn mpv_get_property_f64(pipe: &str, property: &str) -> Option<f64> {
         if !trimmed.contains("\"error\"") {
             continue;
         }
-        let value: serde_json::Value = serde_json::from_str(trimmed).ok()?;
+        let mut value: serde_json::Value = serde_json::from_str(trimmed).ok()?;
         if value.get("error").and_then(|e| e.as_str()) != Some("success") {
             return None;
         }
-        return value.get("data").and_then(|d| d.as_f64());
+        return value.get_mut("data").map(serde_json::Value::take);
     }
     None
+}
+
+#[cfg(windows)]
+fn mpv_get_property_f64(pipe: &str, property: &str) -> Option<f64> {
+    mpv_get_property(pipe, property)?.as_f64()
 }
 
 #[cfg(not(windows))]

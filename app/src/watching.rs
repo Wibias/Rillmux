@@ -404,13 +404,7 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
     let args = channel.player_custom_args.unwrap_or_else(|| {
         let extras = &settings.player.custom_args;
         if player == PlayerId::Mpv {
-            player_args::compose(
-                &settings.player.mpv,
-                extras,
-                &login,
-                &stream.title,
-                beside_chat,
-            )
+            player_args::compose(&settings.player, extras, &login, &stream.title, beside_chat)
         } else {
             extras.clone()
         }
@@ -442,6 +436,7 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         retry_max: Some(0),
         player_no_close: Some(streaming.player_no_close),
         auto_catch_up: Some(mpv.auto_catch_up && player == PlayerId::Mpv),
+        rewind_disk_bytes: settings.player.rewind_disk_bytes(),
         volume_mode: Some(mpv.volume_mode.as_str().into()),
         volume_custom: Some(mpv.volume_custom),
         volume_max: Some(mpv.volume_boost),

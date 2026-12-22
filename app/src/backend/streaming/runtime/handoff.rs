@@ -74,6 +74,9 @@ fn spawn_output_readers(
                             // attach the live HTTP stream as a fresh demuxer.
                             let _ =
                                 mpv_ipc_command(&fx.pipe, &["stop"], Duration::from_millis(800));
+                            if let Some(limit) = fx.rewind_disk_bytes {
+                                start_disk_rewind(&fx.pipe, limit);
+                            }
                             let attached = mpv_ipc_command(
                                 &fx.pipe,
                                 &["loadfile", &url, "replace"],

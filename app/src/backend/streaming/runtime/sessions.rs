@@ -115,7 +115,9 @@ pub fn prune_dead_sessions(state: &StreamingState) -> Result<bool, StreamError> 
         // Kill the whole tree (orphaned player included) via the job.
         terminate_job(&mut session.job);
         if keep_player {
-            session.player = None;
+            if let Some(player) = session.player.take() {
+                end_with_app(&player.job, false);
+            }
         } else {
             close_fast_player(&mut session.player, true);
             close_player_windows_for_channel(&session.info.channel);
@@ -133,6 +135,8 @@ pub fn prune_dead_sessions(state: &StreamingState) -> Result<bool, StreamError> 
 
 /// Background poll so closing mpv updates sessions without waiting for the UI refresh.
 pub fn start_session_watchdog(app: AppHandle, state: SharedStreaming) {
+    #[cfg(windows)]
+    thread::spawn(|| clean_disk_rewind(&rewind_root()));
     thread::spawn(move || loop {
         let count = state.inner.lock().map(|map| map.len()).unwrap_or(0);
         let timeout_ms = session_watchdog_timeout_ms(count);

@@ -13,9 +13,10 @@ use super::components::*;
 use super::multistream::{is_uneven, layout_select, side_select};
 use crate::i18n::{t as tr, tf};
 use crate::settings::{
-    ChatProvider, Hotkeys, OpenMode, PlayerId, PlayerInput, Settings, ThemeMode, VolumeMode,
+    ChatProvider, DiskLimit, Hotkeys, OpenMode, Player, PlayerId, PlayerInput, Rewind, RewindStore,
+    Settings, ThemeMode, VolumeMode,
 };
-use crate::settings_form::{login_of, Draft, Tab};
+use crate::settings_form::{login_of, DiskUse, Draft, Tab};
 use crate::state::{Route, State};
 use crate::theme::Theme;
 use crate::{hotkeys, icons, streaming};
@@ -39,6 +40,7 @@ const QUALITIES: [&str; 14] = [
 ];
 const BOOSTS: [&str; 5] = ["100", "130", "150", "200", "300"];
 const HELP: &str = "player-help";
+const DISK_HELP: &str = "disk-help";
 
 /// A button that opens the choices as a native menu.
 pub fn select(
@@ -614,28 +616,229 @@ fn browse_player(_: &mut State, tx: &mut Tx) {
     );
 }
 
-/// The presets that are on, in words.
-fn active_presets(s: &State) -> String {
-    let mpv = &s.settings.player.mpv;
-    let boost = format!("maximum volume {}%", mpv.volume_boost);
-    let all = [
-        (mpv.no_border, "borderless window"),
-        (mpv.no_keepaspect_window, "letterboxing when resized"),
-        (mpv.window_maximized, "start maximized"),
-        (mpv.loop_reload, "Enter reloads the stream"),
-        (mpv.cache_rewind, "cache + rewind buffer"),
-        (mpv.volume_boost > 100.0, boost.as_str()),
-        (mpv.auto_catch_up, "auto catch-up to 1.1x when behind"),
-    ];
-    let on: Vec<_> = all
-        .iter()
-        .filter(|(on, _)| *on)
-        .map(|(_, name)| *name)
-        .collect();
-    if on.is_empty() {
-        return tr("settings:playerMpvIncludedNone").into();
-    }
-    tf("settings:playerMpvIncluded", &[("list", &on.join(", "))])
+fn rewind_choice(rewind: Rewind) -> (&'static str, String) {
+    let mb = rewind.memory_mb();
+    let size = if mb < 1000 {
+        format!("{mb} MB")
+    } else {
+        format!("{:.1} GB", f64::from(mb) / 1000.0)
+    };
+    let minutes = rewind.minutes();
+    let key = if minutes == 1 {
+        "settings:playerMpvRewindMinute"
+    } else {
+        "settings:playerMpvRewindMinutes"
+    };
+    let text = tf(key, &[("minutes", &minutes.to_string()), ("size", &size)]);
+    (rewind.as_str(), text)
+}
+
+fn disk_choice(limit: DiskLimit) -> (&'static str, String) {
+    let size = limit.gigabytes();
+    // 8 Mbit/s are 3.6 GB an hour.
+    let hours = f64::from(size) * DiskLimit::FILLED / 3.6;
+    let hours = if hours < 10.0 {
+        format!("{hours:.1}")
+    } else {
+        format!("{hours:.0}")
+    };
+    let size = format!("{size} GB");
+    let text = tf(
+        "settings:playerMpvRewindHours",
+        &[("hours", &hours), ("size", &size)],
+    );
+    (limit.as_str(), text)
+}
+
+fn disk_question(
+    name: &'static str,
+    label: &str,
+    answers: &[u32],
+    current: u32,
+    t: &Theme,
+    pick: fn(&mut DiskUse, u32),
+) -> El {
+    let buttons = answers.iter().map(|&answer| {
+        let look = if answer == current {
+            Look::Primary
+        } else {
+            Look::Secondary
+        };
+        button(
+            format!("disk-{name}-{answer}"),
+            &answer.to_string(),
+            look,
+            t,
+        )
+        .role("radio")
+        .label(format!("{label}: {answer}"))
+        .checked(answer == current)
+        .w(50.0)
+        .on_press(move |s: &mut State| pick(&mut s.form.disk_use, answer))
+    });
+    row()
+        .w_full()
+        .gap(6.0)
+        .center_y()
+        .child(line(label, 13.0, MEDIUM, t.text).grow(1.0))
+        .child(
+            row()
+                .role("radiogroup")
+                .label(label)
+                .gap(6.0)
+                .children(buttons),
+        )
+}
+
+fn disk_panel(s: &State, t: &Theme) -> El {
+    let disk = s.form.disk_use;
+    let size = format!("{:.1} GB", disk.on_disk());
+    let written = format!("{:.1} GB", disk.written());
+    let yearly = format!("{:.1} TB", disk.written() * 365.0 / 1000.0);
+    let back = format!("{:.1}", disk.rewind_hours());
+    let memory = format!("{:.0} MB", disk.memory_mb());
+    let hours = disk.hours.to_string();
+    let result = col()
+        .w_full()
+        .padding(10.0)
+        .gap(3.0)
+        .radius(RADIUS)
+        .fill(t.sunken)
+        .child(line(
+            tf("settings:diskUseResult", &[("size", &size)]),
+            14.0,
+            BOLD,
+            t.text,
+        ))
+        .child(paragraph(
+            tf(
+                "settings:diskUseBack",
+                &[("hours", &back), ("memory", &memory)],
+            ),
+            12.0,
+            t.muted,
+        ))
+        .child(paragraph(
+            tf(
+                "settings:diskUseWear",
+                &[("hours", &hours), ("size", &written), ("yearly", &yearly)],
+            ),
+            12.0,
+            t.muted,
+        ));
+    let content = col()
+        .gap(9.0)
+        .child(line(tr("settings:diskUseTitle"), 14.0, BOLD, t.text).role("heading"))
+        .child(paragraph(tr("settings:diskUseBody"), 12.5, t.muted))
+        .child(disk_question(
+            "limit",
+            tr("settings:diskUseLimit"),
+            &DiskLimit::SORTED.map(DiskLimit::gigabytes),
+            disk.limit,
+            t,
+            |disk, limit| disk.limit = limit,
+        ))
+        .child(disk_question(
+            "hours",
+            tr("settings:diskUseHours"),
+            &[1, 2, 4, 8],
+            disk.hours,
+            t,
+            |disk, hours| disk.hours = hours,
+        ))
+        .child(disk_question(
+            "streams",
+            tr("settings:diskUseStreams"),
+            &[1, 2, 4, 8],
+            disk.streams,
+            t,
+            |disk, streams| disk.streams = streams,
+        ))
+        .child(disk_question(
+            "mbit",
+            tr("settings:diskUseBitrate"),
+            &[3, 6, 8, 12],
+            disk.mbit,
+            t,
+            |disk, mbit| disk.mbit = mbit,
+        ))
+        .child(paragraph(tr("settings:diskUseBitrateHint"), 12.0, t.muted))
+        .child(result);
+    popover(DISK_HELP, 420.0, t, content)
+}
+
+fn rewind_store_row(player: &Player, open: bool, t: &Theme) -> El {
+    let label = tr("settings:playerMpvRewindStore");
+    let menu = select(
+        "mpv-rewind-store",
+        label,
+        player.rewind_store().as_str(),
+        choices([
+            ("memory", "settings:playerMpvRewindMemory"),
+            ("disk", "settings:playerMpvRewindDisk"),
+        ]),
+        t,
+        |s, picked| {
+            let store = RewindStore::parse(picked);
+            s.edit_settings(|settings| settings.player.mpv.rewind_store = store);
+        },
+    )
+    .off(!(player.mpv.cache_rewind && player.disk_works()));
+    let help = icon_button(
+        DISK_HELP,
+        &icons::INFO,
+        tr("settings:diskUseTitle"),
+        36.0,
+        open,
+        t,
+    )
+    .on_press(|s: &mut State| {
+        s.form.disk_use.limit = s.settings.player.mpv.rewind_disk.gigabytes();
+        toggle_panel(s, DISK_HELP);
+    });
+    let control = row()
+        .gap(8.0)
+        .center_y()
+        .child(menu.grow(1.0).flex_basis(0.0).min_w(0.0))
+        .child(help);
+    let hint = if player.disk_works() {
+        "settings:playerMpvRewindStoreHint"
+    } else {
+        "settings:playerMpvRewindStoreInput"
+    };
+    setting_row(label, tr(hint), control, t)
+}
+
+/// The same row for both places, so that no choice moves the rows below.
+fn rewind_row(player: &Player, t: &Theme) -> El {
+    let mpv = &player.mpv;
+    let label = tr("settings:playerMpvRewind");
+    let menu = match player.rewind_store() {
+        RewindStore::Memory => select(
+            "mpv-rewind",
+            label,
+            mpv.rewind.as_str(),
+            Rewind::ALL.iter().copied().map(rewind_choice).collect(),
+            t,
+            |s, picked| {
+                let rewind = Rewind::parse(picked);
+                s.edit_settings(|settings| settings.player.mpv.rewind = rewind);
+            },
+        ),
+        RewindStore::Disk => select(
+            "mpv-rewind",
+            label,
+            mpv.rewind_disk.as_str(),
+            DiskLimit::SORTED.map(disk_choice).into(),
+            t,
+            |s, picked| {
+                let limit = DiskLimit::parse(picked);
+                s.edit_settings(|settings| settings.player.mpv.rewind_disk = limit);
+            },
+        ),
+    };
+    let menu = menu.off(!mpv.cache_rewind);
+    setting_row(label, tr("settings:playerMpvRewindHint"), menu, t)
 }
 
 fn mpv_rows(s: &State, t: &Theme) -> Vec<El> {
@@ -665,23 +868,31 @@ fn mpv_rows(s: &State, t: &Theme) -> Vec<El> {
     let mode_label = tr("settings:playerMpvVolumeMode");
     let boost = mpv.volume_boost.to_string();
     let mut rows = vec![
-        col()
+        row()
             .w_full()
             .py(13.6)
-            .gap(3.0)
+            .gap(20.0)
+            .center_y()
             .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-            .child(line(
-                tr("settings:playerMpvPresets"),
-                13.6,
-                SEMIBOLD,
-                t.text,
-            ))
-            .child(paragraph(
-                tr("settings:playerMpvPresetsLede"),
-                12.0,
-                t.muted,
-            ))
-            .child(paragraph(active_presets(s), 12.0, t.muted)),
+            .child(
+                col()
+                    .grow(1.0)
+                    .flex_basis(0.0)
+                    .min_w(0.0)
+                    .gap(3.0)
+                    .child(line(
+                        tr("settings:playerMpvPresets"),
+                        13.6,
+                        SEMIBOLD,
+                        t.text,
+                    ))
+                    .child(paragraph(
+                        tr("settings:playerMpvPresetsLede"),
+                        12.0,
+                        t.muted,
+                    )),
+            )
+            .child(reset),
         preset(
             "mpv-border",
             "settings:playerMpvNoBorder",
@@ -715,14 +926,6 @@ fn mpv_rows(s: &State, t: &Theme) -> Vec<El> {
             },
         ),
         preset(
-            "mpv-cache",
-            "settings:playerMpvCacheRewind",
-            mpv.cache_rewind,
-            |s| {
-                s.player.mpv.cache_rewind ^= true;
-            },
-        ),
-        preset(
             "mpv-catch-up",
             "settings:playerMpvAutoCatchUp",
             mpv.auto_catch_up,
@@ -730,7 +933,16 @@ fn mpv_rows(s: &State, t: &Theme) -> Vec<El> {
                 s.player.mpv.auto_catch_up ^= true;
             },
         ),
-        setting_row("", "", reset, t),
+        preset(
+            "mpv-cache",
+            "settings:playerMpvCacheRewind",
+            mpv.cache_rewind,
+            |s| {
+                s.player.mpv.cache_rewind ^= true;
+            },
+        ),
+        rewind_store_row(&s.settings.player, s.open_panel == Some(DISK_HELP), t),
+        rewind_row(&s.settings.player, t),
         setting_row(
             mode_label,
             tr("settings:playerMpvVolumeModeHint"),
@@ -1316,6 +1528,9 @@ pub fn page(s: &State, _: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     if tab == Tab::Player && s.open_panel == Some(HELP) {
         layer.extend(install_panel(s, t));
+    }
+    if tab == Tab::Player && s.open_panel == Some(DISK_HELP) {
+        layer.push(disk_panel(s, t));
     }
     let title = Tab::ALL
         .iter()

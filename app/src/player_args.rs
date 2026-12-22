@@ -1,6 +1,6 @@
 //! mpv arguments. Port of `src/lib/settings/mpv.ts`.
 
-use crate::settings::{Mpv, VolumeMode};
+use crate::settings::{Player, Rewind, RewindStore, VolumeMode};
 
 /// Share of the screen kept free for a chat beside the player.
 const CHAT_WIDTH: f64 = 0.18;
@@ -37,10 +37,22 @@ pub fn window_title(channel: &str, title: &str) -> String {
     )
 }
 
-pub fn compose(mpv: &Mpv, extras: &str, channel: &str, title: &str, beside_chat: bool) -> String {
+pub fn compose(
+    player: &Player,
+    extras: &str,
+    channel: &str,
+    title: &str,
+    beside_chat: bool,
+) -> String {
+    let mpv = &player.mpv;
     let title = if title.is_empty() { channel } else { title };
     let title = window_title(channel, title);
-    let mut args = vec!["--force-window=yes".to_owned(), "--keep-open=no".into()];
+    let mut args = vec![
+        "--force-window=yes".to_owned(),
+        "--keep-open=no".into(),
+        // Keeps decoded pictures in video memory; mpv decodes on the CPU by default.
+        "--hwdec=auto".into(),
+    ];
     let mut add = |on: bool, flags: &[&str]| {
         if on {
             args.extend(flags.iter().map(|flag| (*flag).to_owned()));
@@ -56,8 +68,21 @@ pub fn compose(mpv: &Mpv, extras: &str, channel: &str, title: &str, beside_chat:
     );
     add(mpv.loop_reload, &["--loop-playlist=inf", "--loop-file=inf"]);
     // Catch-up drains a forward buffer; without one there is no lag to measure.
-    add(mpv.cache_rewind || mpv.auto_catch_up, &["--cache=yes"]);
-    add(mpv.cache_rewind, &["--demuxer-max-back-bytes=250M"]);
+    // Without donate-buffer=no, mpv adds the unused forward buffer (150 MB) to
+    // the rewind limit.
+    add(
+        mpv.cache_rewind || mpv.auto_catch_up,
+        &["--cache=yes", "--demuxer-donate-buffer=no"],
+    );
+    if mpv.cache_rewind {
+        // The backend moves the buffer to the disk once it can watch its size.
+        let rewind = match player.rewind_store() {
+            RewindStore::Memory => mpv.rewind,
+            RewindStore::Disk => Rewind::One,
+        };
+        let mb = rewind.memory_mb();
+        args.push(format!("--demuxer-max-back-bytes={mb}M"));
+    }
     let volume = match mpv.volume_mode {
         VolumeMode::Max => mpv.volume_boost,
         VolumeMode::Custom => mpv.volume_custom,
@@ -78,7 +103,7 @@ pub fn compose(mpv: &Mpv, extras: &str, channel: &str, title: &str, beside_chat:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::Settings;
+    use crate::settings::{PlayerInput, Settings};
 
     #[test]
     fn titles_cannot_break_out_of_the_argument() {
@@ -90,15 +115,36 @@ mod tests {
     }
 
     #[test]
-    fn defaults_match_the_react_app() {
-        let mpv = Settings::default().player.mpv;
+    fn default_arguments() {
+        let player = Settings::default().player;
         assert_eq!(
-            compose(&mpv, " --mute=yes ", "a", "Hi", false),
-            "--force-window=yes --keep-open=no --no-border --no-keepaspect-window \
+            compose(&player, " --mute=yes ", "a", "Hi", false),
+            "--force-window=yes --keep-open=no --hwdec=auto --no-border --no-keepaspect-window \
              --window-maximized=yes --loop-playlist=inf --loop-file=inf --cache=yes \
-             --demuxer-max-back-bytes=250M --volume-max=100 --volume=100 \
+             --demuxer-donate-buffer=no --demuxer-max-back-bytes=60M \
+             --volume-max=100 --volume=100 \
              --title=\"a-hi\" --force-media-title=\"a-hi\" --mute=yes"
         );
-        assert!(compose(&mpv, "", "a", "", true).contains("--geometry=82%x100%+0+0"));
+        assert!(compose(&player, "", "a", "", true).contains("--geometry=82%x100%+0+0"));
+    }
+
+    #[test]
+    fn the_disk_starts_with_the_small_buffer() {
+        let mut player = Settings::default().player;
+        let args = |player: &Player| compose(player, "", "a", "", false);
+        player.mpv.rewind = Rewind::Five;
+        assert!(args(&player).contains("--demuxer-max-back-bytes=300M"));
+        assert_eq!(player.rewind_disk_bytes(), None);
+        player.mpv.rewind_store = RewindStore::Disk;
+        assert!(args(&player).contains("--demuxer-max-back-bytes=60M"));
+        assert_eq!(player.rewind_disk_bytes(), Some(10_000_000_000));
+        player.input = PlayerInput::Http;
+        assert!(args(&player).contains("--demuxer-max-back-bytes=300M"));
+        assert_eq!(player.rewind_disk_bytes(), None);
+        player.input = PlayerInput::Default;
+        player.mpv.cache_rewind = false;
+        assert!(!args(&player).contains("cache"));
+        assert!(!args(&player).contains("back-bytes"));
+        assert_eq!(player.rewind_disk_bytes(), None);
     }
 }

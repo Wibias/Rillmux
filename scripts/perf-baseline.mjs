@@ -57,7 +57,7 @@ function runOnce(args) {
     "-File",
     probe,
     "-Exe",
-    option(args, "--exe", "src-tauri/target/release/Rillmux.exe"),
+    option(args, "--exe", "app/target/release/rillmux.exe"),
     "-IdleSeconds",
     option(args, "--idle-seconds", "15"),
     "-SampleSeconds",

@@ -5,14 +5,13 @@ Usage:
   npm run perf:release
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/measure-release-perf.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/measure-release-perf.ps1 `
-    -Exe src-tauri/target/debug/Rillmux.exe -AllowRunning
+    -Exe app/target/debug/rillmux.exe -AllowRunning
 
 Close the installed Rillmux before measuring a release build. A running
-release instance makes Tauri's single-instance plugin hand off the launch and
-exit, so the measurement would describe the wrong process.
+release instance takes over the launch, and the new process exits, so the measurement would describe the wrong process.
 #>
 param(
-  [string]$Exe = "src-tauri/target/release/Rillmux.exe",
+  [string]$Exe = "app/target/release/rillmux.exe",
   [int]$IdleSeconds = 15,
   [int]$SampleSeconds = 10,
   [double]$BudgetWindowMs = 2500,
@@ -27,7 +26,7 @@ if (-not [IO.Path]::IsPathRooted($Exe)) {
   $Exe = Join-Path $repo $Exe
 }
 if (-not (Test-Path -LiteralPath $Exe)) {
-  throw "Missing $Exe. Build it first with: npm run tauri -- build --no-bundle"
+  throw "Missing $Exe. Build it first with: cargo build --release (in app)"
 }
 
 $running = @(Get-Process -Name Rillmux -ErrorAction SilentlyContinue)

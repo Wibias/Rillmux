@@ -1,4 +1,4 @@
-"""Generate the mpv loading screen (src-tauri/assets/loading.png).
+"""Generate the mpv loading screen (app/assets/loading.png).
 
 Dark app background, centered app icon with a subtle accent glow. Phase
 text is overlaid at runtime via mpv show-text, so the image stays static.
@@ -8,8 +8,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-ICON = ROOT / "public" / "app-icon-source.png"
-OUT = ROOT / "src-tauri" / "assets" / "loading.png"
+ICON = ROOT / "assets" / "app-icon-source.png"
+OUT = ROOT / "app" / "assets" / "loading.png"
 
 W, H = 1600, 900
 BG = (20, 20, 20, 255)          # --bg-sunken / near-black app chrome

@@ -1,0 +1,3 @@
+/target/
+/resources/streamlink/**
+!/resources/streamlink/README.md

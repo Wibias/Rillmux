@@ -12,7 +12,7 @@ updates:
           - "patch"
 
   - package-ecosystem: "cargo"
-    directory: "/src-tauri"
+    directory: "/app"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10

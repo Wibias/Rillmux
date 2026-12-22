@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this Tauri rewrite are documented here.
+All notable changes to Rillmux are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -11,6 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
+
+## [0.6.0] - 2026-12-22
+
+### Changed
+
+- **Rillmux has a new, native interface** in place of the web page it used to be. It has the same features, opens faster, and needs less memory. The update replaces the old version and keeps your settings and logins.
+- There is one installer now, `Rillmux_…_x64-setup.exe`; the `.msi` is gone. If you installed Rillmux from the `.msi`, remove the old version in **Windows Settings → Apps** after updating.
+- Settings that never did anything are gone: the two stream retry fields, and the chat choices Default browser, Chrome, and Custom. If you had picked one of those, chat now opens inside Rillmux.
+
+### Fixed
+
+- A finished Channel Points poll disappears right away. It could stay on screen for up to ten seconds and hide a new prediction.
+- Docked chat no longer opens twice when a chat launch finishes just as Rillmux is about to repeat it.
+- Closing Rillmux right after a stream ended no longer leaves it hanging in the background.
+- Closing a player window no longer counts as the stream going offline.
+- The raid countdown appears as soon as the streamer starts the raid. Rillmux used to miss it and only noticed the raid once it had left.
+- Polls and predictions update live, as Twitch sends them.
+- Voting in a Channel Points poll uses the request Twitch accepts today. Twitch had turned down every vote.
 
 ## [0.5.31] - 2026-12-20
 

@@ -18,55 +18,29 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      rust: ${{ steps.filter.outputs.rust }}
-      verifier: ${{ steps.filter.outputs.verifier }}
+      app: ${{ steps.filter.outputs.app }}
+      scripts: ${{ steps.filter.outputs.scripts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
-            frontend:
-              - 'src/**'
-              - 'index.html'
+            app:
+              - 'app/**'
+              - 'CHANGELOG.md'
+              - '.github/workflows/ci.yml'
+            # Some of these tests read the app's sources and the workflows.
+            scripts:
+              - 'scripts/**'
+              - 'app/src/backend/**'
               - 'package.json'
               - 'package-lock.json'
-              - 'vite.config.ts'
-              - 'tsconfig.json'
-              - 'tsconfig.node.json'
-              - 'scripts/**'
-              - 'doctor.config.json'
-              - '.github/workflows/ci.yml'
-            rust:
-              - 'src-tauri/**'
-              - '.github/workflows/ci.yml'
-            verifier:
-              - '.agents/skills/verify-rillmux/**'
-              - '.github/workflows/ci.yml'
+              - '.github/workflows/**'
 
-  verifier:
+  scripts:
     needs: changes
-    if: needs.changes.outputs.verifier == 'true'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-      - name: Shell snapshot, native isolation/CDP and receipt regressions
-        run: >-
-          node --test
-          .agents/skills/verify-rillmux/scripts/control-rillmux.test.mjs
-          .agents/skills/verify-rillmux/scripts/native-isolation.test.mjs
-          .agents/skills/verify-rillmux/scripts/native-ownership.test.mjs
-          .agents/skills/verify-rillmux/scripts/web-snapshot.test.mjs
-          .agents/skills/verify-rillmux/scripts/native-cdp.test.mjs
-          .agents/skills/verify-rillmux/scripts/receipt-resources.test.mjs
-
-  frontend:
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.scripts == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,32 +50,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-      - name: Sentry release-like bundle split
-        env:
-          VITE_SENTRY_DSN: https://public@example.invalid/1
-        run: |
-          npm run build
-          node scripts/assert-sentry-split.mjs
       - name: Dependency audit gate
         run: node scripts/audit-gate.mjs
 
-  react-doctor:
+  app:
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-      - name: React Doctor
-        run: npm run doctor
-
-  rust:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.app == 'true'
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
@@ -109,136 +67,37 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: src-tauri
-      - name: Cargo fmt
-        working-directory: src-tauri
-        run: cargo fmt --check
-      - name: Rustfmt include shards
-        working-directory: src-tauri
-        run: >-
-          rustfmt --edition 2021 --check
-          src/streaming/foundation.rs
-          src/streaming/types_player.rs
-          src/streaming/tools_process.rs
-          src/streaming/debug_observability.rs
-          src/streaming/dock.rs
-          src/streaming/overlays.rs
-          src/streaming/windows_layout.rs
-          src/streaming/windows_layout/chatterino_spawn.rs
-          src/streaming/windows_layout/mpv_and_layout.rs
-          src/streaming/windows_layout/mpv/args.rs
-          src/streaming/windows_layout/mpv/player_window.rs
-          src/streaming/windows_layout/mpv/window_move.rs
-          src/streaming/windows_layout/mpv/raise.rs
-          src/streaming/windows_layout/process_ownership.rs
-          src/streaming/runtime.rs
-          src/streaming/tests.rs
-          src/channel_points.rs
-          src/channel_points/types_cache.rs
-          src/channel_points/gql_parse.rs
-          src/channel_points/realtime_fetch.rs
-          src/channel_points/commands.rs
-          src/dock.rs
-          src/dock/geometry.rs
-          src/dock/config.rs
-          src/dock/session.rs
-          src/dock/win32_monitors.rs
-          src/dock/grip_thread.rs
-          src/dock/grip_api.rs
-          src/dock/grip_model.rs
-          src/dock/grip_proc.rs
-          src/dock/grip_windows.rs
-          src/dock/grip_sync.rs
-          src/channel_points_realtime.rs
-          src/channel_points_realtime/state.rs
-          src/channel_points_realtime/sync_api.rs
-          src/channel_points_realtime/session.rs
-          src/channel_points_realtime/raids.rs
-          src/channel_points_realtime/socket.rs
-          src/viewer_presence.rs
-          src/viewer_presence/state.rs
-          src/viewer_presence/sync.rs
-          src/viewer_presence/worker.rs
-          src/viewer_presence/playback.rs
-          src/viewer_presence/telemetry.rs
-          src/streaming/runtime.rs
-          src/streaming/runtime/status.rs
-          src/streaming/runtime/handoff.rs
-          src/streaming/runtime/start.rs
-          src/streaming/runtime/sessions.rs
-          src/streaming/runtime/teardown.rs
-          src/streaming/runtime/player_windows.rs
-          src/lib.rs
-          src/app/commands_account.rs
-          src/app/commands_channel_points.rs
-          src/app/commands_stream.rs
-          src/app/commands_diagnostics.rs
-          src/app/overlays.rs
-          src/app/lifecycle.rs
-          src/app/run.rs
-          src/eventsub.rs
-          src/eventsub/status.rs
-          src/eventsub/state.rs
-          src/eventsub/supervisor.rs
-          src/eventsub/session.rs
-          src/eventsub/subscriptions.rs
-          src/eventsub/wire.rs
-          src/twitch_web_auth.rs
-          src/twitch_web_auth/model.rs
-          src/twitch_web_auth/runtime.rs
-          src/twitch_web_auth/store.rs
-          src/twitch_web_auth/streamlink.rs
-          src/twitch_web_auth/status.rs
-          src/streaming/overlays/rect.rs
-          src/streaming/overlays/caption.rs
-          src/streaming/overlays/policy.rs
-          src/streaming/overlays/hud.rs
-          src/streaming/overlays/window.rs
-          src/streaming/overlays/layout_watch.rs
-          src/streaming/dock/layout.rs
-          src/streaming/dock/apply.rs
-          src/streaming/dock/watchdog.rs
-          src/streaming/dock/focus.rs
-          src/streaming/dock/members.rs
-          src/streaming/dock/commands.rs
-          src/streaming/tests/chatterino_and_player.rs
-          src/streaming/tests/status_and_dock.rs
-          src/streaming/tests/overlays_and_hud.rs
-          src/channel_points/tests/context_and_votes.rs
-          src/channel_points/tests/claims_and_predictions.rs
-      - name: Cargo clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
-      - name: Cargo check
-        working-directory: src-tauri
-        run: cargo check
+          workspaces: app
+      # `cargo fmt` does not look into files that `include!` pulls in.
+      - name: Rustfmt
+        shell: bash
+        run: git ls-files '*.rs' | xargs rustfmt --edition 2021 --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
       - name: Cargo check release warnings
-        working-directory: src-tauri
         env:
           RUSTFLAGS: -D warnings
-        run: cargo check --release
-      - name: Cargo test
-        working-directory: src-tauri
-        run: cargo test
+        run: cargo check --release --locked
       - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.22.2 --locked
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-audit@0.22.2
       - name: RustSec advisory audit
-        working-directory: src-tauri
         run: cargo audit
 
   ci:
-    needs: [changes, frontend, rust, react-doctor, verifier]
+    needs: [changes, scripts, app]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Fail if a needed job failed
         run: |
           set -euo pipefail
-          echo "changes=${{ needs.changes.result }} frontend=${{ needs.frontend.result }} rust=${{ needs.rust.result }} react-doctor=${{ needs.react-doctor.result }} verifier=${{ needs.verifier.result }}"
+          echo "changes=${{ needs.changes.result }} scripts=${{ needs.scripts.result }} app=${{ needs.app.result }}"
           if [ "${{ needs.changes.result }}" != "success" ]; then
             exit 1
           fi
-          for result in "${{ needs.frontend.result }}" "${{ needs.rust.result }}" "${{ needs.react-doctor.result }}" "${{ needs.verifier.result }}"; do
+          for result in "${{ needs.scripts.result }}" "${{ needs.app.result }}"; do
             case "$result" in
               success|skipped) ;;
               *) exit 1 ;;

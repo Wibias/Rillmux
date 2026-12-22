@@ -25,38 +25,37 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: src-tauri
+          workspaces: app
           prefix-key: release-verify
 
-      - name: Install frontend deps
+      - name: Install script deps
         run: npm ci --ignore-scripts
 
-      - name: Frontend tests
+      - name: Script tests
         run: npm test
-
-      - name: Frontend build (tsc + vite)
-        run: npm run build
 
       - name: Dependency audit gate
         run: node scripts/audit-gate.mjs
 
-      - name: Cargo fmt
-        working-directory: src-tauri
-        run: cargo fmt --check
+      # `cargo fmt` does not look into files that `include!` pulls in.
+      - name: Rustfmt
+        working-directory: app
+        shell: bash
+        run: git ls-files '*.rs' | xargs rustfmt --edition 2021 --check
 
       - name: Cargo clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        working-directory: app
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Cargo test
-        working-directory: src-tauri
-        run: cargo test
+        working-directory: app
+        run: cargo test --locked
 
       - name: Release backtrace contract
-        working-directory: src-tauri
+        working-directory: app
         env:
           RUSTFLAGS: -D warnings
-        run: cargo test --release --test release_backtrace_contract
+        run: cargo test --release --locked --test release_backtrace_contract
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
@@ -64,7 +63,7 @@ jobs:
           tool: cargo-audit@0.22.2
 
       - name: RustSec advisory audit
-        working-directory: src-tauri
+        working-directory: app
         run: cargo audit
 
   build:
@@ -92,10 +91,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: src-tauri
+          workspaces: app
           prefix-key: release-build
 
-      - name: Install frontend deps
+      - name: Install script deps
         run: npm ci --ignore-scripts
 
       - name: Fetch bundled Streamlink
@@ -113,6 +112,7 @@ jobs:
       # GitHub Actions rejects `secrets` in `if:` (parse error, workflow shows
       # as the file path instead of "Release"). Gate inside the step instead.
       - name: Import Windows Authenticode certificate
+        id: authenticode
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
@@ -129,18 +129,8 @@ jobs:
           [IO.File]::WriteAllBytes($pfxPath, $bytes)
           $secure = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
           Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $secure | Out-Null
-          $thumb = ($env:WINDOWS_CERTIFICATE_THUMBPRINT -replace '\s', '').ToUpperInvariant()
-          $cfg = @{
-            bundle = @{
-              windows = @{
-                certificateThumbprint = $thumb
-                digestAlgorithm = "sha256"
-                timestampUrl = "http://timestamp.digicert.com"
-              }
-            }
-          } | ConvertTo-Json -Depth 6
-          Set-Content -Path "src-tauri/tauri.windows.conf.json" -Value $cfg -Encoding utf8
-          Write-Host "Authenticode enabled for thumbprint $thumb"
+          "thumbprint=$env:WINDOWS_CERTIFICATE_THUMBPRINT" >> $env:GITHUB_OUTPUT
+          Write-Host "Authenticode certificate imported"
 
       - name: Validate release Twitch identity
         env:
@@ -151,39 +141,44 @@ jobs:
             throw "TWITCH_CLIENT_ID must be configured before building a release"
           }
 
-      - name: Build Tauri (NSIS + MSI)
+      - name: Build Rillmux
+        working-directory: app
         env:
           RUSTFLAGS: -D warnings
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
-          VITE_TWITCH_CLIENT_ID: ${{ secrets.VITE_TWITCH_CLIENT_ID }}
+        run: cargo build --release --locked
+
+      - name: Install NSIS
         shell: pwsh
         run: |
-          if (Test-Path "src-tauri/tauri.windows.conf.json") {
-            npm run tauri -- build --config src-tauri/tauri.windows.conf.json
-          } else {
-            npm run tauri -- build
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
           }
 
-      # `tauri build` creates .sig files but not the updater manifest; the
-      # endpoint in tauri.conf.json expects releases/latest/download/latest.json.
+      - name: Build the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Only set once the certificate is in the store.
+          WINDOWS_CERTIFICATE_THUMBPRINT: ${{ steps.authenticode.outputs.thumbprint }}
+        run: npm run installer
+
       - name: Generate updater manifest (latest.json)
         if: steps.release.outputs.publish == 'true'
-        run: node scripts/generate-updater-manifest.mjs "${{ steps.release.outputs.tag }}"
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/generate-updater-manifest.mjs "$TAG"
 
       - name: Upload installers
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installers
           path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/release/bundle/nsis/*.sig
-            src-tauri/target/release/bundle/msi/*.sig
-            src-tauri/target/release/bundle/latest.json
+            app/target/release/bundle/nsis/*.exe
+            app/target/release/bundle/nsis/*.sig
+            app/target/release/bundle/latest.json
 
   publish:
     needs: [verify, build]
@@ -196,25 +191,25 @@ jobs:
           name: windows-installers
           path: installers
 
-      # The artifact keeps the bundle layout (nsis/, msi/), so a flat
-      # installers/*.exe glob silently matches nothing and ships a release with
-      # only latest.json. Fail loudly instead.
+      # The artifact keeps the bundle layout (nsis/), so a flat installers/*.exe
+      # glob silently matches nothing and ships a release with only latest.json.
+      # Fail loudly instead.
       - name: Verify installer payload
         shell: bash
         run: |
           set -euo pipefail
           exe=$(find installers -type f -name '*.exe' | wc -l)
-          msi=$(find installers -type f -name '*.msi' | wc -l)
-          sig=$(find installers -type f -name '*.sig' | wc -l)
-          echo "exe=$exe msi=$msi sig=$sig"
+          sig=$(find installers -type f -name '*.exe.sig' | wc -l)
+          manifest=$(find installers -type f -name 'latest.json' | wc -l)
+          echo "exe=$exe sig=$sig manifest=$manifest"
           find installers -type f
-          if [ "$exe" -lt 1 ] || [ "$msi" -lt 1 ] || [ "$sig" -lt 2 ] || [ ! -f installers/latest.json ]; then
+          if [ "$exe" -ne 1 ] || [ "$sig" -ne 1 ] || [ "$manifest" -ne 1 ]; then
             echo "::error::Release payload incomplete; refusing to publish without installers"
             exit 1
           fi
           # Publish checksums next to the signed bundles so a download can be
           # verified independently of the updater manifest.
-          ( cd installers && find . -type f \( -name '*.exe' -o -name '*.msi' \) -print0 \
+          ( cd installers && find . -type f -name '*.exe' -print0 \
               | sort -z | xargs -0 sha256sum > SHA256SUMS )
           cat installers/SHA256SUMS
 
@@ -226,9 +221,8 @@ jobs:
           generate_release_notes: true
           files: |
             installers/**/*.exe
-            installers/**/*.msi
             installers/**/*.sig
-            installers/latest.json
+            installers/**/latest.json
             installers/SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

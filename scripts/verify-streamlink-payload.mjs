@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const payload = path.join(root, "src-tauri", "resources", "streamlink");
+const payload = path.join(root, "app", "resources", "streamlink");
 const binDir = path.join(payload, "bin");
 const streamlink = path.join(binDir, "streamlink.exe");
 const streamlinkw = path.join(binDir, "streamlinkw.exe");

@@ -3,10 +3,10 @@ import { describe, expect, test } from "vitest";
 
 function readChannelPointsSource(): string {
   return [
-    "src-tauri/src/channel_points/types_cache.rs",
-    "src-tauri/src/channel_points/gql_parse.rs",
-    "src-tauri/src/channel_points/realtime_fetch.rs",
-    "src-tauri/src/channel_points/commands.rs",
+    "app/src/backend/channel_points/types_cache.rs",
+    "app/src/backend/channel_points/gql_parse.rs",
+    "app/src/backend/channel_points/realtime_fetch.rs",
+    "app/src/backend/channel_points/commands.rs",
   ]
     .map((path) => readFileSync(path, "utf8"))
     .join("\n");
@@ -31,7 +31,7 @@ function blockBody(source: string, signature: string): string {
 describe("prediction initial hydration", () => {
   test("uses Twitch's verified ChannelPointsPredictionContext snapshot operation", () => {
     const operations = readFileSync(
-      "src-tauri/src/twitch_gql_operations.rs",
+      "app/src/backend/twitch_gql_operations.rs",
       "utf8",
     );
     const channelPoints = readChannelPointsSource();

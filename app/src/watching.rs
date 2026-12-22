@@ -52,7 +52,6 @@ pub struct Watching {
     pub slots: Vec<String>,
     pub error: Option<String>,
     pub active_chat: Option<String>,
-    /// The login under the pointer.
     pub hovered: Option<String>,
     /// Logins between the click and their session.
     pub starting: Vec<String>,

@@ -29,7 +29,6 @@ const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 #[derive(Debug, PartialEq)]
 enum Failure {
-    /// Asking again would not help.
     Refused,
     Connection,
 }

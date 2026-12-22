@@ -5,18 +5,23 @@ use rune::{col, el, row, spacer, Color, El, ScrollSpec};
 use super::about::{install_help, Tool};
 use super::components::*;
 use super::{accounts, shell};
-use crate::connections;
-use crate::doctor::ToolStatus;
+use crate::connections::{self, Install};
+use crate::doctor::{Package, ToolStatus};
 use crate::i18n::{t as tr, tf};
 use crate::state::{Route, State};
 use crate::theme::Theme;
 
-const TITLES: [&str; 4] = [
+const TITLES: [&str; 5] = [
     "onboarding:stepStreamlink",
     "onboarding:stepPlayer",
+    "onboarding:stepChat",
     "onboarding:stepLogin",
     "onboarding:stepConnections",
 ];
+
+const PLAYER: usize = 1;
+/// The last step that looks for a tool.
+const CHAT: usize = 2;
 
 /// Full-window shade with a dialog in the middle.
 pub fn dialog(key: &'static str, title: &str, width: f32, t: &Theme) -> (El, El) {
@@ -57,29 +62,30 @@ fn tool(
     path: &str,
     t: &Theme,
 ) -> El {
-    let busy = s.connections.doctor_busy;
-    let label = if busy {
-        "onboarding:checking"
-    } else {
-        "onboarding:recheck"
-    };
-    let body = match status {
+    match status {
         None => paragraph(tr("onboarding:checking"), 13.0, t.muted),
         Some(status) if status.found => {
             let at = status.path.as_deref().filter(|path| !path.is_empty());
             col()
                 .w_full()
                 .gap(4.0)
-                .child(line(format!("✓ {found}"), 14.0, SEMIBOLD, t.success))
+                .child(line(format!("✓ {found}"), 14.0, SEMIBOLD, t.success).role("status"))
                 .children(at.map(|at| paragraph(tf(path, &[("path", at)]), 12.5, t.muted)))
         }
-        Some(_) => install_help(tool, t),
+        Some(_) => install_help(s, tool, t),
+    }
+}
+
+fn recheck(s: &State, t: &Theme) -> El {
+    let busy = s.connections.doctor_busy;
+    let label = if busy {
+        "onboarding:checking"
+    } else {
+        "onboarding:recheck"
     };
-    col().w_full().gap(12.0).items_start().child(body).child(
-        button("onboarding-recheck", tr(label), Look::Secondary, t)
-            .off(busy)
-            .on_press(connections::check_tools),
-    )
+    button("onboarding-recheck", tr(label), Look::Secondary, t)
+        .off(busy)
+        .on_press(connections::check_tools)
 }
 
 fn step(s: &State, t: &Theme) -> El {
@@ -100,7 +106,7 @@ fn step(s: &State, t: &Theme) -> El {
                 t,
             )
         }
-        1 => {
+        PLAYER => {
             let status = report.map(|report| &report.mpv);
             let found = tr("onboarding:playerFound").to_owned();
             tool(
@@ -112,7 +118,19 @@ fn step(s: &State, t: &Theme) -> El {
                 t,
             )
         }
-        2 => {
+        CHAT => {
+            let status = report.map(|report| &report.chatterino);
+            let found = tr("onboarding:chatterinoFound").to_owned();
+            tool(
+                s,
+                status,
+                Tool::Chatterino,
+                found,
+                "onboarding:chatterinoFoundPath",
+                t,
+            )
+        }
+        3 => {
             let session = s.auth.session.as_ref().filter(|session| session.logged_in);
             let account = match session {
                 Some(session) => {
@@ -186,7 +204,21 @@ pub fn view(s: &State, t: &Theme) -> Option<El> {
         )
         .on_press(finish)
     } else {
-        button("onboarding-next", tr("onboarding:next"), Look::Primary, t)
+        // While mpv is missing, installing it is the step's main action.
+        let tools = &s.connections;
+        let running = matches!(
+            tools.installs.get(&Package::Mpv),
+            Some(Install::Running | Install::Slow)
+        );
+        let install = index == PLAYER
+            && !running
+            && (tools.doctor.as_ref()).is_some_and(|report| report.winget && !report.mpv.found);
+        let look = if install {
+            Look::Secondary
+        } else {
+            Look::Primary
+        };
+        button("onboarding-next", tr("onboarding:next"), look, t)
             .on_press(|s: &mut State| s.onboarding_step += 1)
     };
     let (shade, panel) = dialog("onboarding", tr("onboarding:title"), 600.0, t);
@@ -201,7 +233,16 @@ pub fn view(s: &State, t: &Theme) -> Option<El> {
                 .child(line(count, 12.0, REGULAR, t.faint))
                 .child(page_title(tr("onboarding:title"), t))
                 .child(paragraph(tr("onboarding:lede"), 13.0, t.muted))
-                .child(line(tr(TITLES[index]), 15.0, SEMIBOLD, t.text).pt(10.0)),
+                .child(
+                    row()
+                        .w_full()
+                        .min_h(32.0)
+                        .mt(6.0)
+                        .center_y()
+                        .child(line(tr(TITLES[index]), 15.0, SEMIBOLD, t.text))
+                        .child(spacer())
+                        .children((index <= CHAT).then(|| recheck(s, t))),
+                ),
         )
         .child(with_scroll_bar(
             col()
@@ -240,6 +281,49 @@ mod tests {
     use super::*;
     use crate::ui::{scenes, view};
 
+    fn open(scene: &str) -> rune::Runtime<State> {
+        let mut state = State::default();
+        let (_, set) = scenes::ALL.iter().find(|(name, _)| *name == scene).unwrap();
+        set(&mut state);
+        let mut rt = rune::Runtime::new(state, view, (1280.0, 880.0), rune::Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt
+    }
+
+    #[test]
+    fn a_missing_tool_can_be_installed_where_winget_is() {
+        assert!(open("onboarding-player")
+            .find("install-shinchiro.mpv")
+            .is_some());
+        assert!(open("onboarding-chat")
+            .find("install-SevenTV.Chatterino7")
+            .is_some());
+        let without = open("onboarding-player-no-winget");
+        assert!(without.find("install-shinchiro.mpv").is_none());
+        for rt in [open("onboarding-player"), without] {
+            let command = "command-winget install -e --id shinchiro.mpv";
+            assert!(rt.find(command).is_some());
+        }
+    }
+
+    #[test]
+    fn the_install_button_keeps_the_keyboard_focus_while_it_runs() {
+        let mut rt = open("onboarding-player");
+        let button = "install-shinchiro.mpv";
+        rt.click(button);
+        rt.frame(1.0);
+        let focused = |rt: &rune::Runtime<State>| {
+            let focus = rt.elements().into_iter().find(|e| e.focused);
+            focus.and_then(|e| e.key)
+        };
+        assert_eq!(focused(&rt).as_deref(), Some(button));
+        let installs = &mut rt.state.connections.installs;
+        installs.insert(Package::Mpv, Install::Running);
+        rt.stale();
+        rt.frame(2.0);
+        assert_eq!(focused(&rt).as_deref(), Some(button));
+    }
+
     #[test]
     fn the_wizard_runs_through_and_is_not_shown_again() {
         let mut state = State::default();
@@ -247,17 +331,17 @@ mod tests {
         state.settings.gui.onboarding_done = false;
         let mut rt = rune::Runtime::new(state, view, (1280.0, 880.0), rune::Env::new(true, 1.0));
         rt.frame(0.0);
-        for step in 1..4 {
+        for step in 1..5 {
             rt.click("onboarding-next");
             rt.frame(step as f64);
         }
         rt.click("onboarding-back");
-        rt.frame(4.0);
-        assert_eq!(rt.state.onboarding_step, 2);
-        rt.click("onboarding-next");
         rt.frame(5.0);
-        rt.click("onboarding-finish");
+        assert_eq!(rt.state.onboarding_step, 3);
+        rt.click("onboarding-next");
         rt.frame(6.0);
+        rt.click("onboarding-finish");
+        rt.frame(7.0);
         let gui = &rt.state.settings.gui;
         assert!(gui.onboarding_done);
         // The notes of the version that was just set up are no news.

@@ -4,8 +4,8 @@ use rune::{col, el, row, Color, Cursor, El, Family, Tx};
 
 use super::components::*;
 use super::{accounts, search::section};
-use crate::connections;
-use crate::doctor::ToolStatus;
+use crate::connections::{self, Install};
+use crate::doctor::{Package, ToolStatus};
 use crate::eventsub::EventSubConnectionState as Raids;
 use crate::i18n::{t as tr, tf};
 use crate::points;
@@ -227,13 +227,69 @@ pub enum Tool {
     Chatterino,
 }
 
+fn install_action(package: Package, state: Option<Install>, t: &Theme) -> El {
+    let (label, look) = match package {
+        Package::Mpv => ("onboarding:installPlayer", Look::Primary),
+        Package::Chatterino7 => ("onboarding:installChatterino", Look::Secondary),
+    };
+    let running = state == Some(Install::Running);
+    let (label, look) = match state {
+        Some(Install::Running) => ("onboarding:installing", look),
+        Some(Install::Slow) => ("onboarding:installRetry", Look::Secondary),
+        _ => (label, look),
+    };
+    let (note, color) = match state {
+        None => ("onboarding:installNote", t.muted),
+        Some(Install::Running) => ("onboarding:installWait", t.muted),
+        Some(Install::Slow) => ("onboarding:installSlow", t.text),
+        Some(Install::Failed) => ("onboarding:installFailed", t.danger_text),
+    };
+    col()
+        .w_full()
+        .gap(6.0)
+        .items_start()
+        .child(
+            button(format!("install-{}", package.id()), tr(label), look, t)
+                // Not `off`: that would take the keyboard focus away.
+                .aria_disabled(running)
+                .dim(if running { 0.45 } else { 1.0 })
+                .cursor(if running {
+                    Cursor::Default
+                } else {
+                    Cursor::Pointer
+                })
+                .on_press(move |s: &mut State| connections::install(s, package)),
+        )
+        .child(paragraph(tr(note), 12.5, color).role("status"))
+}
+
 /// How to get a tool that is missing.
-pub fn install_help(tool: Tool, t: &Theme) -> El {
-    let (title, before, commands, after, links): (&str, &[&str], _, Option<&str>, &[_]) = match tool
-    {
+pub fn install_help(s: &State, tool: Tool, t: &Theme) -> El {
+    let package = match tool {
+        Tool::Streamlink => None,
+        Tool::Player => Some(Package::Mpv),
+        Tool::Chatterino => Some(Package::Chatterino7),
+    };
+    let winget = (s.connections.doctor.as_ref()).is_some_and(|report| report.winget);
+    let package = package.filter(|_| winget);
+    let action = package.map(|package| {
+        let state = s.connections.installs.get(&package).copied();
+        install_action(package, state, t)
+    });
+    let by_hand =
+        package.map(|_| line(tr("onboarding:installByHand"), 12.8, SEMIBOLD, t.text).pt(6.0));
+    let (title, body, before, commands, after, links): (
+        &str,
+        &str,
+        Option<&str>,
+        _,
+        Option<&str>,
+        &[_],
+    ) = match tool {
         Tool::Streamlink => (
             "onboarding:streamlinkMissingTitle",
-            &["onboarding:streamlinkMissingBody"],
+            "onboarding:streamlinkMissingBody",
+            None,
             [
                 (
                     "onboarding:streamlinkWinget",
@@ -249,7 +305,8 @@ pub fn install_help(tool: Tool, t: &Theme) -> El {
         ),
         Tool::Player => (
             "onboarding:playerMissingTitle",
-            &["onboarding:playerMissingBody", "onboarding:playerOpenShell"],
+            "onboarding:playerMissingBody",
+            Some("onboarding:playerOpenShell"),
             [
                 (
                     "onboarding:playerWinget",
@@ -268,7 +325,8 @@ pub fn install_help(tool: Tool, t: &Theme) -> El {
         ),
         Tool::Chatterino => (
             "onboarding:chatterinoMissingTitle",
-            &["onboarding:chatterinoMissingBody"],
+            "onboarding:chatterinoMissingBody",
+            None,
             [
                 (
                     "onboarding:chatterinoWinget",
@@ -287,7 +345,10 @@ pub fn install_help(tool: Tool, t: &Theme) -> El {
         .w_full()
         .gap(8.0)
         .child(line(tr(title), 13.6, SEMIBOLD, t.text))
-        .children(before.iter().map(|key| paragraph(tr(key), 12.8, t.muted)))
+        .child(paragraph(tr(body), 12.8, t.muted))
+        .children(action)
+        .children(by_hand)
+        .children(before.map(|key| paragraph(tr(key), 12.8, t.muted)))
         .children(commands.map(|(label, text)| command(tr(label), text, t)))
         .children(after.map(|key| paragraph(tr(key), 12.8, t.muted)))
         .child(
@@ -299,18 +360,18 @@ pub fn install_help(tool: Tool, t: &Theme) -> El {
         )
 }
 
-fn tool(status: &ToolStatus, tool: Tool, found: String, t: &Theme) -> El {
+fn tool(s: &State, status: &ToolStatus, tool: Tool, found: String, t: &Theme) -> El {
     let entry = col()
         .w_full()
         .gap(4.0)
         .pt(10.0)
         .border_sides([1.0, 0.0, 0.0, 0.0], t.border);
     if !status.found {
-        return entry.child(install_help(tool, t));
+        return entry.child(install_help(s, tool, t));
     }
     let path = status.path.as_deref().filter(|path| !path.is_empty());
     entry
-        .child(line(found, 13.6, SEMIBOLD, t.text))
+        .child(line(found, 13.6, SEMIBOLD, t.text).role("status"))
         .children(path.map(|path| {
             paragraph(
                 tf("routes:doctorToolPath", &[("path", path)]),
@@ -348,18 +409,21 @@ fn doctor_card(s: &State, t: &Theme) -> El {
         )
     };
     card.child(tool(
+        s,
         &report.streamlink,
         Tool::Streamlink,
         version("routes:doctorStreamlinkOk", &report.streamlink),
         t,
     ))
     .child(tool(
+        s,
         &report.mpv,
         Tool::Player,
         version("routes:doctorPlayerOk", &report.mpv),
         t,
     ))
     .child(tool(
+        s,
         &report.chatterino,
         Tool::Chatterino,
         tr("routes:doctorChatOk").into(),

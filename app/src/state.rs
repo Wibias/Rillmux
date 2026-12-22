@@ -258,6 +258,7 @@ impl State {
             points::second(self),
             polls::second(self),
             raids::second(self),
+            self.connections.mark_slow(Instant::now()),
         ];
         changed.contains(&true)
     }

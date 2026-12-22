@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut cmd = Command::new(program);
@@ -30,6 +30,57 @@ pub struct DoctorReport {
     pub mpv: ToolStatus,
     pub chatterino: ToolStatus,
     pub min_streamlink_version: String,
+    pub winget: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Package {
+    Mpv,
+    Chatterino7,
+}
+
+impl Package {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Mpv => "shinchiro.mpv",
+            Self::Chatterino7 => "SevenTV.Chatterino7",
+        }
+    }
+}
+
+impl DoctorReport {
+    pub fn has(&self, package: Package) -> bool {
+        match package {
+            Package::Mpv => self.mpv.found,
+            Package::Chatterino7 => self.chatterino.found,
+        }
+    }
+}
+
+fn has_winget() -> bool {
+    hidden_command("winget")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+/// Install a package and wait for it. Windows may ask for permission meanwhile.
+/// Whether it worked is for `run_doctor` to say.
+pub fn install(package: Package) {
+    let id = package.id();
+    let outcome = hidden_command("winget")
+        .args(["install", "--exact", "--id", id, "--source", "winget"])
+        .args(["--silent", "--disable-interactivity"])
+        .args(["--accept-package-agreements", "--accept-source-agreements"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let outcome = match outcome {
+        Ok(status) => status.to_string(),
+        Err(error) => error.to_string(),
+    };
+    crate::diagnostics::log_line(&format!("winget install {id}: {outcome}"));
 }
 
 /// Find the first executable matching any of `names` on PATH.
@@ -408,15 +459,18 @@ pub fn run_doctor(source: &str, custom: Option<&str>) -> DoctorReport {
         },
     };
 
+    let mpv = resolve_tool(&["mpv.exe", "mpv"], mpv_fallbacks(), &["--version"]);
+    let chatterino = resolve_tool(
+        &["chatterino.exe", "chatterino"],
+        chatterino_fallbacks(),
+        // Chatterino has no reliable --version; probing can crash/hang the GUI app.
+        &[],
+    );
     DoctorReport {
+        winget: !(mpv.found && chatterino.found) && has_winget(),
         streamlink,
-        mpv: resolve_tool(&["mpv.exe", "mpv"], mpv_fallbacks(), &["--version"]),
-        chatterino: resolve_tool(
-            &["chatterino.exe", "chatterino"],
-            chatterino_fallbacks(),
-            // Chatterino has no reliable --version; probing can crash/hang the GUI app.
-            &[],
-        ),
+        mpv,
+        chatterino,
         min_streamlink_version: MIN_STREAMLINK_VERSION.into(),
     }
 }

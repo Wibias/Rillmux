@@ -1746,6 +1746,66 @@
       "symptom": "The answers of the disk calculator are radio buttons, but the arrow keys do not move between them; each answer is its own Tab stop.",
       "acceptance": "Each question of the calculator is one Tab stop, and the arrow keys choose its answer.",
       "evidenceRef": "Independent review of Settings > Player, 2026-12-22, finding 5"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-058",
+      "route": "/onboarding",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "On the player step Recheck lies below the fold, so after installing mpv by hand nothing visible looks for it again.",
+      "acceptance": "Recheck is visible without scrolling on the player step at 1024x700 and 1280x880.",
+      "evidenceRef": "Independent review of the setup wizard, 2026-12-23, finding R1"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-059",
+      "route": "/onboarding",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "An install that fails after the user moved on is not mentioned anywhere they look.",
+      "acceptance": "Before moving on the user reads where the result is shown.",
+      "evidenceRef": "Independent review of the setup wizard, 2026-12-23, finding R2"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-060",
+      "route": "/onboarding",
+      "kind": "WORKFLOW",
+      "priority": "MEDIUM",
+      "symptom": "A tool check that started earlier can replace the result of a newer one, so an installed tool shows as missing.",
+      "acceptance": "A check never replaces the result of one that started later.",
+      "evidenceRef": "Independent review of the setup wizard, 2026-12-23, finding R3"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-061",
+      "route": "/onboarding",
+      "kind": "OTHER",
+      "priority": "LOW",
+      "symptom": "A screen reader hears that an install runs or failed, but not that the tool was found.",
+      "acceptance": "The change to found is announced.",
+      "evidenceRef": "Independent review of the setup wizard, 2026-12-23, finding R4"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-062",
+      "route": "/onboarding",
+      "kind": "OTHER",
+      "priority": "LOW",
+      "symptom": "Pressing Install with the keyboard disables the button, so it loses the focus.",
+      "acceptance": "The focus stays on the button while the install runs.",
+      "evidenceRef": "Independent review of the setup wizard, 2026-12-23, finding R5"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-063",
+      "route": "/onboarding",
+      "kind": "WORKFLOW",
+      "priority": "LOW",
+      "symptom": "If winget never returns, the button shows Installing until Rillmux restarts.",
+      "acceptance": "A hung install ends as failed without breaking a running installer.",
+      "evidenceRef": "Independent review of the setup wizard, 2026-12-23, finding R6"
     }
   ]
 }

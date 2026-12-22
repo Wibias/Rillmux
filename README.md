@@ -32,7 +32,7 @@ About includes **View changelog** and a setup check once Streamlink, mpv, and Ch
 - Embedded chat by default, or Chatterino7 / a browser; the docked Chatterino uses an isolated Rillmux-owned profile so unrelated user windows are left alone
 - Quality, low latency, ad filter, player, hotkeys, per-channel overrides, tray
 - Desktop notifications when followed channels go live (global off switch + per-channel mute)
-- First-run setup wizard (Streamlink → player → optional login)
+- First-run setup wizard (Streamlink → player → optional Chatterino7 → optional login). It can install mpv and Chatterino7 for you through `winget`
 - Auto-updater and `stg://` deep links
 - Optional Sentry crash reports
 - Optional category-filtered local Debug Mode diagnostics with bounded `rillmux.log` rotation and local crash files
@@ -57,7 +57,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 1. Open [Releases](https://github.com/Wibias/Rillmux/releases).
 2. Download `Rillmux_…_x64-setup.exe`.
 3. If SmartScreen warns (“Unknown publisher”), that is expected until an Authenticode certificate is configured — **More info → Run anyway**, or ship builds signed with your own OV/EV cert (see below).
-4. On first launch, finish the setup wizard (Streamlink / player / optional login).
+4. On first launch, finish the setup wizard (Streamlink / player / optional Chatterino7 / optional login).
 
 Deep links: `stg://watch/<channel-login>`.
 

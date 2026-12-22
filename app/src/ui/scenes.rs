@@ -6,7 +6,8 @@ use crate::channel_points::{
     ChannelPointsPredictionOutcome, ChannelPointsReward, ChannelPointsSnapshot,
 };
 use crate::channel_points_claim_auth::ChannelPointsClaimAuthStatus;
-use crate::doctor::{DoctorReport, ToolStatus};
+use crate::connections::Install;
+use crate::doctor::{DoctorReport, Package, ToolStatus};
 use crate::feed::Feed;
 use crate::hud::Huds;
 use crate::polls::Polls;
@@ -155,11 +156,41 @@ pub static ALL: &[Scene] = &[
         s.open_panel = Some("claims-chip");
     }),
     ("onboarding", |s| onboarding(s, 0)),
-    ("onboarding-login", |s| {
+    ("onboarding-player", |s| {
+        onboarding(s, 1);
+        missing_player(s);
+    }),
+    ("onboarding-player-installing", |s| {
+        onboarding(s, 1);
+        missing_player(s);
+        let installs = &mut s.connections.installs;
+        installs.insert(Package::Mpv, Install::Running);
+    }),
+    ("onboarding-player-failed", |s| {
+        onboarding(s, 1);
+        missing_player(s);
+        let installs = &mut s.connections.installs;
+        installs.insert(Package::Mpv, Install::Failed);
+    }),
+    ("onboarding-player-no-winget", |s| {
+        onboarding(s, 1);
+        missing_player(s);
+        if let Some(report) = &mut s.connections.doctor {
+            report.winget = false;
+        }
+    }),
+    ("onboarding-chat", |s| onboarding(s, 2)),
+    ("onboarding-chat-found", |s| {
         onboarding(s, 2);
+        if let Some(report) = &mut s.connections.doctor {
+            report.chatterino = report.mpv.clone();
+        }
+    }),
+    ("onboarding-login", |s| {
+        onboarding(s, 3);
         s.auth.session = None;
     }),
-    ("onboarding-connections", |s| onboarding(s, 3)),
+    ("onboarding-connections", |s| onboarding(s, 4)),
     ("changelog", |s| {
         about(s);
         s.updates.changelog = Some(5);
@@ -227,6 +258,12 @@ fn onboarding(s: &mut State, step: usize) {
     s.route = Route::Followed;
     s.settings.gui.onboarding_done = false;
     s.onboarding_step = step;
+}
+
+fn missing_player(s: &mut State) {
+    if let Some(report) = &mut s.connections.doctor {
+        report.mpv = report.chatterino.clone();
+    }
 }
 
 /// The chip on `streamer1`'s player, with its list open or not.
@@ -354,6 +391,7 @@ fn about(s: &mut State) {
             source: None,
         },
         min_streamlink_version: "6.0.0".into(),
+        winget: true,
     });
 }
 

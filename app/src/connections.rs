@@ -1,6 +1,7 @@
 //! The two extra Twitch sessions (website, bonus claims), the raid
 //! connection, and the check for installed tools.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use rune::{SecretInput, Tx};
@@ -9,7 +10,7 @@ use crate::channel_points_claim_auth::{
     self as claim_auth, ChannelPointsClaimAuthStatus, TvDeviceCodeResponse, TvDevicePoll,
 };
 use crate::device_login::DeviceLogin;
-use crate::doctor::{self, DoctorReport};
+use crate::doctor::{self, DoctorReport, Package};
 use crate::eventsub::{self, EventSubStatus};
 use crate::host::{self, AppHandle};
 use crate::state::{Route, State};
@@ -17,6 +18,12 @@ use crate::twitch_web_auth::{self as web_auth, TwitchWebAuthStatus};
 use crate::watching;
 
 const RECHECK: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Install {
+    Running,
+    Failed,
+}
 
 pub struct Connections {
     pub web: Option<Result<TwitchWebAuthStatus, String>>,
@@ -40,6 +47,9 @@ pub struct Connections {
 
     pub doctor: Option<DoctorReport>,
     pub doctor_busy: bool,
+    /// When the check behind `doctor` started. An older one must not replace it.
+    doctor_started: Option<Instant>,
+    pub installs: HashMap<Package, Install>,
 }
 
 impl Default for Connections {
@@ -61,6 +71,8 @@ impl Default for Connections {
             changes: 0,
             doctor: None,
             doctor_busy: false,
+            doctor_started: None,
+            installs: HashMap::new(),
         }
     }
 }
@@ -74,6 +86,23 @@ impl Connections {
     fn set_claims(&mut self, status: ChannelPointsClaimAuthStatus) {
         self.claims = Some(Ok(status));
         self.changes += 1;
+    }
+
+    fn checked(&mut self, (started, report): Check) {
+        if self.doctor_started.is_none_or(|shown| shown <= started) {
+            self.doctor_started = Some(started);
+            self.doctor = Some(report);
+        }
+    }
+
+    /// The check decides whether an install worked, not winget's exit code.
+    fn installed(&mut self, package: Package, check: Check) {
+        self.checked(check);
+        if (self.doctor.as_ref()).is_some_and(|report| report.has(package)) {
+            self.installs.remove(&package);
+        } else {
+            self.installs.insert(package, Install::Failed);
+        }
     }
 
     pub fn web_ready(&self) -> bool {
@@ -145,6 +174,16 @@ pub fn ensure(state: &mut State) {
     }
 }
 
+/// When a check for the tools started, and what it found.
+type Check = (Instant, DoctorReport);
+
+fn check(streamlink: &crate::settings::Streamlink) -> Check {
+    let started = Instant::now();
+    let custom = Some(streamlink.custom_path.as_str());
+    let report = doctor::run_doctor(streamlink.source.as_str(), custom);
+    (started, report)
+}
+
 pub fn check_tools(state: &mut State) {
     let Some(app) = state.app.clone() else { return };
     if std::mem::replace(&mut state.connections.doctor_busy, true) {
@@ -153,11 +192,28 @@ pub fn check_tools(state: &mut State) {
     let streamlink = state.settings.streamlink.clone();
     watching::blocking(
         &app,
-        move |_| doctor::run_doctor(streamlink.source.as_str(), Some(&streamlink.custom_path)),
-        |state, report, _| {
+        move |_| check(&streamlink),
+        |state, check, _| {
             state.connections.doctor_busy = false;
-            state.connections.doctor = Some(report);
+            state.connections.checked(check);
         },
+    );
+}
+
+pub fn install(state: &mut State, package: Package) {
+    let Some(app) = state.app.clone() else { return };
+    let running = Install::Running;
+    if state.connections.installs.insert(package, running) == Some(running) {
+        return;
+    }
+    let streamlink = state.settings.streamlink.clone();
+    watching::blocking(
+        &app,
+        move |_| {
+            doctor::install(package);
+            check(&streamlink)
+        },
+        move |state, check, _| state.connections.installed(package, check),
     );
 }
 
@@ -345,4 +401,48 @@ pub fn clear_claims(state: &mut State) {
             }
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doctor::ToolStatus;
+
+    fn report(mpv: bool) -> DoctorReport {
+        let tool = |found| ToolStatus {
+            found,
+            path: None,
+            version: None,
+            source: None,
+        };
+        DoctorReport {
+            streamlink: tool(true),
+            mpv: tool(mpv),
+            chatterino: tool(false),
+            min_streamlink_version: String::new(),
+            winget: true,
+        }
+    }
+
+    #[test]
+    fn an_install_only_worked_when_the_tool_is_there() {
+        let mut connections = Connections::default();
+        let start = Instant::now();
+        connections.installs.insert(Package::Mpv, Install::Running);
+        connections
+            .installs
+            .insert(Package::Chatterino7, Install::Running);
+
+        connections.installed(Package::Mpv, (start, report(false)));
+        let state = |c: &Connections, package| c.installs.get(&package).copied();
+        assert!(state(&connections, Package::Mpv) == Some(Install::Failed));
+        assert!(state(&connections, Package::Chatterino7) == Some(Install::Running));
+
+        let later = start + Duration::from_secs(1);
+        connections.installed(Package::Mpv, (later, report(true)));
+        assert!(state(&connections, Package::Mpv).is_none());
+        // A check from before the install that only reports now.
+        connections.checked((start, report(false)));
+        assert!(connections.doctor.is_some_and(|report| report.mpv.found));
+    }
 }

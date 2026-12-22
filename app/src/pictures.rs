@@ -160,8 +160,6 @@ mod tests {
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
-    /// Answers with `replies` in turn, one per connection. Nothing means that
-    /// it stays silent.
     fn server(replies: Vec<Option<&'static str>>) -> (String, std::sync::Arc<AtomicUsize>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/a", listener.local_addr().unwrap());

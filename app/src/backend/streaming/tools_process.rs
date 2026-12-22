@@ -432,7 +432,6 @@ mod process_job {
         }
     }
 
-    /// Whether Windows ends the job's processes once this app is gone.
     pub fn end_with_app(job: &JobHandle, end: bool) -> bool {
         let limits = ExtendedLimits {
             flags: if end { KILL_ON_JOB_CLOSE } else { 0 },

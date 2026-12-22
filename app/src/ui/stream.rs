@@ -117,7 +117,6 @@ pub fn preview_url(stream: &Stream, now_ms: i64) -> String {
     thumbnail(&stream.thumbnail_url, PREVIEW.0, PREVIEW.1, now_ms)
 }
 
-/// For `on_hover_change` of what shows `stream`: a click then starts it faster.
 pub fn look_up(stream: &Stream) -> impl Fn(&mut State, bool, &mut Tx) + 'static {
     let stream = stream.clone();
     move |s, over, _| watching::hover(s, &stream, over)

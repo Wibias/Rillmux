@@ -64,7 +64,6 @@ fn stream_quality(req: &LaunchRequest) -> Result<String, StreamError> {
     Ok(quality)
 }
 
-/// Everything but the login file, the output, and the stream itself.
 fn streamlink_options(req: &LaunchRequest) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     if req.low_latency.unwrap_or(false) {

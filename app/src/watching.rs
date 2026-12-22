@@ -454,7 +454,6 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
     }
 }
 
-/// Look a stream up while the pointer rests on it, so a click only plays it.
 pub fn hover(state: &mut State, stream: &Stream, over: bool) {
     let login = stream.login();
     let hovered = &mut state.watching.hovered;

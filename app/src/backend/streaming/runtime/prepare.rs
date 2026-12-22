@@ -7,7 +7,6 @@
 /// Twitch's answer goes stale, so a later start asks again.
 const PREPARED_FOR: Duration = Duration::from_secs(60);
 
-/// What Streamlink is asked for, apart from its output.
 #[derive(Clone, Debug, PartialEq)]
 struct Lookup {
     program: PathBuf,
@@ -107,14 +106,12 @@ fn serve_on(port: u16) -> Vec<String> {
     .into()
 }
 
-/// Whether mpv opens ahead of the stream and then reads it from `serve_on`.
 fn starts_fast(req: &LaunchRequest) -> bool {
     cfg!(windows)
         && req.player_id.as_deref().unwrap_or("mpv") == "mpv"
         && req.player_input.as_deref().unwrap_or("default") == "default"
 }
 
-/// Have Streamlink look the stream up and wait. Replaces an earlier one.
 pub fn prepare_stream(state: &SharedStreaming, req: &LaunchRequest) -> Result<(), StreamError> {
     // The web browser option opens a browser, which only a click may do.
     if !starts_fast(req) || req.webbrowser.unwrap_or(false) {

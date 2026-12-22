@@ -1,16 +1,12 @@
 /**
- * Generates the Tauri v2 updater manifest (latest.json) from the signed
- * bundle artifacts produced by `tauri build` (which only creates .sig files,
- * not the manifest — that is normally tauri-action's job).
+ * Generates the updater manifest (latest.json) from the signed installer that
+ * scripts/build-installer.mjs leaves behind.
  *
- * The manifest endpoint in tauri.conf.json points at
- * releases/latest/download/latest.json, so the release workflow must attach
- * this file to every published release.
+ * Installed copies ask for releases/latest/download/latest.json, so the release
+ * workflow must attach this file to every published release. The format is that
+ * of Tauri's updater: 0.5.x was a Tauri app, and those installs read it too.
  *
- * The Rune app has its own installer, so it has its own manifest beside that
- * one: latest-rune.json.
- *
- * Usage: node scripts/generate-updater-manifest.mjs [--rune] <tag> [owner/repo]
+ * Usage: node scripts/generate-updater-manifest.mjs <tag> [owner/repo]
  *   tag        e.g. v0.1.0 (or 0.1.0)
  *   owner/repo defaults to $GITHUB_REPOSITORY, then Wibias/Rillmux
  */
@@ -20,13 +16,11 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-const rune = args[0] === "--rune";
-if (rune) args.shift();
-const bundleDir = path.join(root, rune ? "rune-app" : "src-tauri", "target", "release", "bundle");
+const bundleDir = path.join(root, "app", "target", "release", "bundle");
 
 const tag = args[0];
 if (!tag) {
-  console.error("Usage: node scripts/generate-updater-manifest.mjs [--rune] <tag> [owner/repo]");
+  console.error("Usage: node scripts/generate-updater-manifest.mjs <tag> [owner/repo]");
   process.exit(1);
 }
 const version = tag.replace(/^v/, "");
@@ -61,35 +55,15 @@ async function releaseNotesFor(version) {
 
 const notes = await releaseNotesFor(version);
 
-// Prefer the NSIS installer; fall back to MSI.
-const candidates = [
-  { dir: path.join(bundleDir, "nsis"), ext: ".exe.sig" },
-  { dir: path.join(bundleDir, "msi"), ext: ".msi.sig" },
-];
-
-let assetName = null;
-let signature = null;
-for (const { dir, ext } of candidates) {
-  let entries = [];
-  try {
-    entries = await readdir(dir);
-  } catch {
-    continue;
-  }
-  const sig = entries.find((name) => name.endsWith(ext));
-  if (!sig) continue;
-  assetName = sig.slice(0, -".sig".length);
-  signature = (await readFile(path.join(dir, sig), "utf8")).trim();
-  break;
-}
-
-if (!assetName || !signature) {
-  console.error(
-    `No updater signature found under ${bundleDir} (looked for nsis/*.exe.sig, msi/*.msi.sig).`,
-  );
-  console.error("Did the build run with createUpdaterArtifacts and TAURI_SIGNING_PRIVATE_KEY set?");
+const nsis = path.join(bundleDir, "nsis");
+const sig = (await readdir(nsis).catch(() => [])).find((name) => name.endsWith(".exe.sig"));
+if (!sig) {
+  console.error(`No updater signature found in ${nsis} (*.exe.sig).`);
+  console.error("Did `npm run installer` run with TAURI_SIGNING_PRIVATE_KEY set?");
   process.exit(1);
 }
+const assetName = sig.slice(0, -".sig".length);
+const signature = (await readFile(path.join(nsis, sig), "utf8")).trim();
 
 // GitHub sanitizes uploaded asset names (spaces and other specials become
 // dots — observed historically: "Streamlink Twitch GUI_…exe" → "Streamlink.Twitch.GUI_…exe").
@@ -110,7 +84,7 @@ const manifest = {
   },
 };
 
-const out = path.join(bundleDir, rune ? "latest-rune.json" : "latest.json");
+const out = path.join(bundleDir, "latest.json");
 await mkdir(bundleDir, { recursive: true });
 await writeFile(out, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 console.log(`Updater manifest written to ${out}`);

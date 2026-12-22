@@ -34,7 +34,7 @@ About includes **View changelog** and a setup check once Streamlink, mpv, and Ch
 - Desktop notifications when followed channels go live (global off switch + per-channel mute)
 - First-run setup wizard (Streamlink → player → optional login)
 - Auto-updater and `stg://` deep links
-- Optional Sentry crash reports (opt-out in Settings)
+- Optional Sentry crash reports
 - Optional category-filtered local Debug Mode diagnostics with bounded `rillmux.log` rotation and local crash files
 - About connection status for Twitch, playback auth, bonus claims, and raid notifications
 
@@ -45,9 +45,9 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 | Need | Notes |
 |------|--------|
 | Windows 10/11 | Only supported desktop target |
-| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Usually already installed |
-| [Node.js](https://nodejs.org/) 20+ | Develop / CI |
-| [Rust](https://rustup.rs/) stable | Tauri backend |
+| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Only for the embedded chat; usually already installed |
+| [Rust](https://rustup.rs/) stable | To build the app |
+| [Node.js](https://nodejs.org/) 20+ | Scripts: Streamlink download, installer, release |
 | [mpv](https://mpv.io/installation/) (recommended) | No official Windows installer. In PowerShell: `winget install -e --id shinchiro.mpv`. Or Scoop. Or portable: download `mpv-x86_64-….7z` from [shinchiro builds](https://github.com/shinchiro/mpv-winbuild-cmake/releases), extract, point Settings at `mpv.exe` (keep `ffmpeg.exe` / DLLs beside it). |
 | Streamlink | Bundled in **release** installers. For local unsigned builds use a system install or `npm run streamlink:fetch` |
 | [Chatterino7](https://github.com/SevenTV/chatterino7) | Optional external chat. Stock Chatterino 2 still launches if found. Chatterino7 is the one that gets 7TV name paints, personal emotes, animated avatars, and 4× 7TV/FFZ images. `winget install -e --id SevenTV.Chatterino7` or [releases](https://github.com/SevenTV/chatterino7/releases/latest). |
@@ -55,47 +55,44 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 ## Install
 
 1. Open [Releases](https://github.com/Wibias/Rillmux/releases).
-2. Download the NSIS (`.exe`) or MSI installer.
+2. Download `Rillmux_…_x64-setup.exe`.
 3. If SmartScreen warns (“Unknown publisher”), that is expected until an Authenticode certificate is configured — **More info → Run anyway**, or ship builds signed with your own OV/EV cert (see below).
 4. On first launch, finish the setup wizard (Streamlink / player / optional login).
 
 Deep links: `stg://watch/<channel-login>`.
 
-### Rillmux Rune (preview)
-
-`Rillmux-Rune_…-setup.exe` in the same release is a second app with the same features, built on the native [Rune](https://github.com/anomalyco/rune) UI framework instead of a web view. It installs beside Rillmux and updates itself.
-
-- It starts with a copy of your Rillmux settings and keeps its own from then on. Logins are shared.
-- `stg://` links keep opening Rillmux if that is installed.
+Coming from 0.5.x: its updater installs 0.6.0 over the old app, with your settings and logins. If you installed the old app from the `.msi`, the new one lands beside it; remove the old **Rillmux** under **Windows Settings → Apps** afterwards.
 
 ## Develop
 
+The app is one Rust crate in [`app/`](app), with its interface on [Rune](https://github.com/anomalyco/rune). `app/src/backend` holds everything behind the interface: Twitch, streams, chat, and native windows.
+
 ```bash
 npm install
-npm run tauri:dev
+npm run dev
 ```
 
-- `npm run tauri:dev` — desktop app (Vite + Tauri). Use this for login and Streamlink.
-- `npm run dev` — Vite only in a browser; no Tauri APIs, so Followed/Helix stay empty.
-- `npm test` — unit tests
-- `npm run doctor` — full React Doctor scan (CI fails on any finding)
-- `npm run streamlink:fetch` — download a Windows Streamlink build into `src-tauri/resources/streamlink/` (gitignored binaries)
+- `npm run dev` — debug build of the app. It may run beside an installed Rillmux.
+- `cargo test` in `app` — the app's tests
+- `npm test` — tests of the scripts and workflows
+- `npm run ci` — everything CI checks
+- `npm run streamlink:fetch` — download a Windows Streamlink build into `app/resources/streamlink/` (gitignored binaries)
 - `npm run perf:baseline -- --runs 3` — repeat the release performance probe and report median startup, memory, and idle CPU values
 
-Twitch Client ID for local builds: set `TWITCH_CLIENT_ID` / `VITE_TWITCH_CLIENT_ID`, or use the documented env fallback for tryouts. Production releases need your own public Twitch application (Device Code / public client).
+Twitch Client ID for local builds: set `TWITCH_CLIENT_ID`, or use the documented env fallback for tryouts. Production releases need your own public Twitch application (Device Code / public client).
 
 ## Release (maintainers)
 
-Keep the version in sync in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `rune-app/Cargo.toml` (currently **0.6.0**).
+Keep the version in sync in `package.json` and `app/Cargo.toml` (currently **0.6.0**).
 
-Pushes to `main` or `master` expect a PR with green CI (`frontend`, `rust`, `rune`, and `react-doctor`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the frontend, rust, and rune checks again before building installers.
+Pushes to `main` or `master` expect a PR with green CI (`scripts` and `app`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the same checks again before building the installer.
 
 ```bash
 git tag v0.6.0
 git push origin v0.6.0
 ```
 
-That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `tauri build` (NSIS + MSI + updater signatures) → Rune app and its NSIS installer → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.
+That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `cargo build` → NSIS installer and its updater signature → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.
 
 You can also run the workflow by hand (**Actions → Release → Run workflow**). From `main` or `master` that creates tag `v{version}` (from `package.json`) and publishes the GitHub Release. From any other branch it only uploads artifacts.
 
@@ -103,16 +100,14 @@ You can also run the workflow by hand (**Actions → Release → Run workflow**)
 
 | Secret | Purpose |
 |--------|---------|
-| `TAURI_SIGNING_PRIVATE_KEY` | Contents of `src-tauri/gen/updater.key` (updater signing; **never** commit) |
+| `TAURI_SIGNING_PRIVATE_KEY` | Private updater key, made with `tauri signer generate` (**never** commit) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Password used when generating that key (empty if none) |
 | `TWITCH_CLIENT_ID` | Twitch public client id |
-| `VITE_TWITCH_CLIENT_ID` | Same value for the Vite frontend |
-| `SENTRY_DSN` | Optional; Rust crash reporting |
-| `VITE_SENTRY_DSN` | Optional; same DSN for React |
+| `SENTRY_DSN` | Optional; crash reporting |
 
-Updater public key lives in `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, with a copy in `rune-app/src/updates.rs`. Rillmux reads `latest.json` from the release, Rillmux Rune reads `latest-rune.json`.
+The public half is `KEY` in `app/src/updates.rs`. Installed copies read `latest.json` from the newest release. Copies up to 0.5.31 were a Tauri app and read the same file with the same key, so neither the key nor the file name may change.
 
-To build the Rune installer locally, run `npm run tauri:build` once (it downloads NSIS) and `npm run streamlink:fetch`, then `cargo build --release --locked` in `rune-app` and `npm run rune:installer`.
+To build the installer locally: `winget install NSIS.NSIS`, `npm run streamlink:fetch`, `npm run build`, then `npm run installer`.
 
 ### Optional: Windows Authenticode (SmartScreen)
 
@@ -125,7 +120,7 @@ When you have a `.pfx`:
    - `WINDOWS_CERTIFICATE` — base64 PFX
    - `WINDOWS_CERTIFICATE_PASSWORD` — PFX password
    - `WINDOWS_CERTIFICATE_THUMBPRINT` — SHA1 thumbprint of the cert (no spaces)
-3. Release CI imports the PFX into the runner store and sets Tauri’s `bundle.windows` signing fields for that build only.
+3. Release CI imports the PFX into the runner store, and `scripts/build-installer.mjs` signs the app and the installer with it.
 
 Without those secrets, releases still build; installers are unsigned.
 
@@ -133,7 +128,7 @@ Timestamp server used when signing: `http://timestamp.digicert.com`.
 
 ## Lineage
 
-This is a Tauri rewrite that more performant and up to date version of streamlink twitch gui. . The original NW.js app is [streamlink/streamlink-twitch-gui](https://github.com/streamlink/streamlink-twitch-gui).
+A faster, up-to-date rewrite of Streamlink Twitch GUI: first on Tauri, since 0.6.0 on Rune. The original NW.js app is [streamlink/streamlink-twitch-gui](https://github.com/streamlink/streamlink-twitch-gui).
 
 ## License
 

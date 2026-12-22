@@ -16,7 +16,7 @@ const DOCK_SHARDS = [
 
 const readDock = () =>
   DOCK_SHARDS.map((shard) =>
-    readFileSync(`src-tauri/src/dock/${shard}.rs`, "utf8"),
+    readFileSync(`app/src/backend/dock/${shard}.rs`, "utf8"),
   ).join("\n");
 
 const STREAMING_DOCK_SHARDS = [
@@ -30,7 +30,7 @@ const STREAMING_DOCK_SHARDS = [
 
 const readStreamingDock = () =>
   STREAMING_DOCK_SHARDS.map((shard) =>
-    readFileSync(`src-tauri/src/streaming/dock/${shard}.rs`, "utf8"),
+    readFileSync(`app/src/backend/streaming/dock/${shard}.rs`, "utf8"),
   ).join("\n");
 
 function blockBody(source: string, signature: string): string {

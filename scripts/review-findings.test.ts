@@ -18,7 +18,7 @@ const DOCK_SHARDS = [
 ];
 
 const readDock = () =>
-  DOCK_SHARDS.map((shard) => read(`src-tauri/src/dock/${shard}.rs`)).join(
+  DOCK_SHARDS.map((shard) => read(`app/src/backend/dock/${shard}.rs`)).join(
     "\n",
   );
 
@@ -35,66 +35,9 @@ describe("full-review regression gates", () => {
     expect(workflow).toContain("fromJSON(needs.changes.outputs.languages)");
   });
 
-  test("CI explicitly rustfmt-checks include shards", () => {
-    const workflow = read(".github/workflows/ci.yml");
-    for (const file of [
-      "foundation.rs",
-      "types_player.rs",
-      "tools_process.rs",
-      "dock.rs",
-      "overlays.rs",
-      "windows_layout.rs",
-      "runtime.rs",
-      "tests.rs",
-    ]) {
-      expect(workflow).toContain(`src/streaming/${file}`);
-    }
-    expect(workflow).toContain("rustfmt --edition 2021 --check");
-  });
-
-  test("updater checks again every 60 minutes", () => {
-    const source = read("src/components/UpdateBanner.tsx");
-    expect(source).toContain("60 * 60 * 1000");
-    expect(source).toContain("setInterval");
-    expect(source).toContain("shouldPromptAppUpdate");
-    expect(source).toContain("import.meta.env.DEV");
-  });
-
-  test("disabled Channel Points HUD does not poll website auth", () => {
-    const source = read("src/lib/streaming/hudSyncPass.ts");
-    const disabledGuard = source.indexOf("if (!deps.hudEnabled)");
-    const authRead = source.indexOf("deps.getWebsiteStatus");
-    expect(disabledGuard).toBeGreaterThanOrEqual(0);
-    expect(authRead).toBeGreaterThan(disabledGuard);
-  });
-
-  test("stale Channel Points HUD sync cannot recreate windows after cleanup", () => {
-    const source = read("src/components/ChannelPointsHudSync.tsx");
-    expect(source).toContain("isActive: () => boolean");
-    expect(source).toContain("if (!isActive()) return false;");
-    const pass = read("src/lib/streaming/hudSyncPass.ts");
-    const authRead = pass.indexOf("await deps.getWebsiteStatus()");
-    const currentCheck = pass.indexOf("if (!deps.isCurrent())", authRead);
-    expect(authRead).toBeGreaterThan(0);
-    expect(currentCheck).toBeGreaterThan(authRead);
-    expect(pass).toContain("if (!hudReady || !deps.isCurrent())");
-  });
-
-  test("Channel Points HUD geometry uses one native placement path", () => {
-    const source = read("src/components/channelPointsHud/model.tsx");
-    const flushBody = source.slice(
-      source.indexOf("async function flushOverlayRect"),
-      source.indexOf("export function useChannelPointsHudModel"),
-    );
-    expect(flushBody).toContain('invoke("overlay_place_hud"');
-    expect(flushBody).not.toContain("PhysicalPosition");
-    expect(flushBody).not.toContain("PhysicalSize");
-    expect(flushBody).not.toContain("win.setPosition");
-    expect(flushBody).not.toContain("win.setSize");
-    expect(flushBody).not.toContain("overlay_fit_webview");
-    expect(source).toContain("frame = window.requestAnimationFrame(apply)");
-    expect(source).not.toContain(
-      "secondFrame = window.requestAnimationFrame(apply)",
+  test("CI rustfmt-checks every source file, include shards too", () => {
+    expect(read(".github/workflows/ci.yml")).toContain(
+      "git ls-files '*.rs' | xargs rustfmt --edition 2021 --check",
     );
   });
 
@@ -111,7 +54,7 @@ describe("full-review regression gates", () => {
   });
 
   test("diagnostics bounds the always-on log", () => {
-    const source = read("src-tauri/src/diagnostics.rs");
+    const source = read("app/src/backend/diagnostics.rs");
     expect(source).toContain("MAX_LOG_BYTES");
     expect(source).toContain("rotate_log_if_needed");
     expect(source).toContain("bounded_log_line");

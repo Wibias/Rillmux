@@ -1,0 +1,5 @@
+{
+  "generic": "An unexpected error occurred.",
+  "network": "Network request failed.",
+  "unauthorized": "Session expired. Please log in again."
+}

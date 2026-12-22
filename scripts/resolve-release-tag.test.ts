@@ -6,9 +6,7 @@ import {
 
 const versions = {
   packageVersion: "0.5.0",
-  tauriVersion: "0.5.0",
   cargoVersion: "0.5.0",
-  runeVersion: "0.5.0",
 };
 
 describe("parseCargoPackageVersion", () => {
@@ -87,18 +85,6 @@ describe("resolveReleaseTag", () => {
     ).toThrow(/v0\.6\.0.*v0\.5\.0/);
   });
 
-  it("rejects mismatched package.json and tauri.conf.json versions", () => {
-    expect(() =>
-      resolveReleaseTag({
-        ...versions,
-        tauriVersion: "0.4.0",
-        githubRef: "refs/heads/main",
-        githubRefName: "main",
-        eventName: "workflow_dispatch",
-      }),
-    ).toThrow(/package\.json.*tauri\.conf\.json/);
-  });
-
   it("rejects mismatched package.json and Cargo.toml versions", () => {
     expect(() =>
       resolveReleaseTag({
@@ -109,17 +95,5 @@ describe("resolveReleaseTag", () => {
         eventName: "workflow_dispatch",
       }),
     ).toThrow(/package\.json.*Cargo\.toml/);
-  });
-
-  it("rejects a Rune app that was left behind", () => {
-    expect(() =>
-      resolveReleaseTag({
-        ...versions,
-        runeVersion: "0.4.0",
-        githubRef: "refs/heads/main",
-        githubRefName: "main",
-        eventName: "workflow_dispatch",
-      }),
-    ).toThrow(/package\.json.*rune-app/);
   });
 });

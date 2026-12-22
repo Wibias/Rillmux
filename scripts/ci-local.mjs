@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * Local mirror of the CI jobs (frontend, React Doctor, rust).
+ * Local mirror of the CI jobs (scripts, app).
  * Used by `npm run ci` and the pre-push git hook.
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const tauri = path.join(root, "src-tauri");
-const rune = path.join(root, "rune-app");
+const app = path.join(root, "app");
 
 function run(cmd, args, cwd = root) {
   console.log(`\n> ${cmd} ${args.join(" ")}`);
@@ -25,13 +24,10 @@ function run(cmd, args, cwd = root) {
 }
 
 run("npm", ["test"]);
-run("npm", ["run", "build"]);
-run("npm", ["run", "doctor"]);
 run("node", ["scripts/audit-gate.mjs"]);
-run("cargo", ["fmt", "--check"], tauri);
-run("cargo", ["clippy", "--all-targets", "--", "-D", "warnings"], tauri);
-run("cargo", ["test"], tauri);
-run("cargo", ["fmt", "--check"], rune);
-run("cargo", ["clippy", "--all-targets", "--", "-D", "warnings"], rune);
-run("cargo", ["test"], rune);
+// `cargo fmt` does not look into files that `include!` pulls in.
+const sources = execFileSync("git", ["ls-files", "*.rs"], { cwd: app, encoding: "utf8" });
+run("rustfmt", ["--edition", "2021", "--check", ...sources.trim().split("\n")], app);
+run("cargo", ["clippy", "--all-targets", "--locked", "--", "-D", "warnings"], app);
+run("cargo", ["test", "--locked"], app);
 console.log("\nci-local: all CI checks passed.");

@@ -36,14 +36,8 @@ jobs:
               - '.github/workflows/**'
               - '.github/actions/**'
             javascript:
-              - 'src/**'
-              - 'index.html'
               - 'package.json'
               - 'package-lock.json'
-              - 'vite.config.ts'
-              - 'tsconfig.json'
-              - 'tsconfig.node.json'
-              - '.agents/**/*.mjs'
               - 'scripts/**/*.mjs'
               - 'scripts/**/*.js'
               - 'scripts/**/*.ts'
@@ -51,7 +45,7 @@ jobs:
             python:
               - 'scripts/**/*.py'
             rust:
-              - 'src-tauri/**'
+              - 'app/**'
       - name: Build CodeQL language matrix
         id: matrix
         shell: bash

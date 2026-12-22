@@ -12,7 +12,7 @@ const STREAMING_DOCK_SHARDS = [
 
 function readStreamingDock(): string {
   return STREAMING_DOCK_SHARDS.map((shard) =>
-    readFileSync(`src-tauri/src/streaming/dock/${shard}.rs`, "utf8"),
+    readFileSync(`app/src/backend/streaming/dock/${shard}.rs`, "utf8"),
   ).join("\n");
 }
 

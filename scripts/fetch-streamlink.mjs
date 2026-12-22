@@ -1,6 +1,6 @@
 /**
  * Downloads a pinned Streamlink Windows portable build into
- * src-tauri/resources/streamlink for NSIS/MSI packaging.
+ * app/resources/streamlink for the installer.
  *
  * The SHA-256 of the zip is pinned together with the tag: this binary is
  * bundled into signed installers, so a replaced/ poisoned release asset must
@@ -31,7 +31,7 @@ if (!expectedHash) {
   process.exit(1);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = path.join(root, "src-tauri", "resources", "streamlink");
+const outDir = path.join(root, "app", "resources", "streamlink");
 const readmePath = path.join(outDir, "README.md");
 const readme = await readFile(readmePath, "utf8").catch(() => null);
 const assetUrl = `https://github.com/streamlink/windows-builds/releases/download/${version}/streamlink-${version}-py315-x86_64.zip`;

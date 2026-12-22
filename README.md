@@ -105,7 +105,7 @@ You can also run the workflow by hand (**Actions → Release → Run workflow**)
 | `TWITCH_CLIENT_ID` | Twitch public client id |
 | `SENTRY_DSN` | Optional; crash reporting |
 
-The public half is `KEY` in `app/src/updates.rs`. Installed copies read `latest.json` from the newest release. Copies up to 0.5.31 were a Tauri app and read the same file with the same key, so neither the key nor the file name may change.
+The public half is `KEY` in `app/src/updates.rs`. Installed copies read `latest.json` from the newest release. Copies up to 0.5.31 read the same file with the same key, so neither the key nor the file name may change.
 
 To build the installer locally: `winget install NSIS.NSIS`, `npm run streamlink:fetch`, `npm run build`, then `npm run installer`.
 
@@ -128,7 +128,7 @@ Timestamp server used when signing: `http://timestamp.digicert.com`.
 
 ## Lineage
 
-A faster, up-to-date rewrite of Streamlink Twitch GUI: first on Tauri, since 0.6.0 on Rune. The original NW.js app is [streamlink/streamlink-twitch-gui](https://github.com/streamlink/streamlink-twitch-gui).
+A faster, up-to-date rewrite of Streamlink Twitch GUI, built with [Rune](https://github.com/anomalyco/rune). The original NW.js app is [streamlink/streamlink-twitch-gui](https://github.com/streamlink/streamlink-twitch-gui).
 
 ## License
 

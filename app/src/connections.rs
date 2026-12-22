@@ -2,6 +2,8 @@
 //! connection, and the check for installed tools.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rune::{SecretInput, Tx};
@@ -18,11 +20,20 @@ use crate::twitch_web_auth::{self as web_auth, TwitchWebAuthStatus};
 use crate::watching;
 
 const RECHECK: Duration = Duration::from_secs(30);
+/// After this long an install can be started over.
+const SLOW: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Install {
     Running,
+    /// Still running, but it may hang.
+    Slow,
     Failed,
+}
+
+struct Run {
+    started: Instant,
+    stop: Arc<AtomicBool>,
 }
 
 pub struct Connections {
@@ -50,6 +61,7 @@ pub struct Connections {
     /// When the check behind `doctor` started. An older one must not replace it.
     doctor_started: Option<Instant>,
     pub installs: HashMap<Package, Install>,
+    runs: HashMap<Package, Run>,
 }
 
 impl Default for Connections {
@@ -73,6 +85,7 @@ impl Default for Connections {
             doctor_busy: false,
             doctor_started: None,
             installs: HashMap::new(),
+            runs: HashMap::new(),
         }
     }
 }
@@ -95,9 +108,45 @@ impl Connections {
         }
     }
 
+    /// Starts an attempt and ends the one before it. Nothing while one is running
+    /// that is not slow yet.
+    fn start(&mut self, package: Package, started: Instant) -> Option<Arc<AtomicBool>> {
+        if self.installs.get(&package) == Some(&Install::Running) {
+            return None;
+        }
+        self.installs.insert(package, Install::Running);
+        let stop = Arc::<AtomicBool>::default();
+        let run = Run {
+            started,
+            stop: stop.clone(),
+        };
+        if let Some(old) = self.runs.insert(package, run) {
+            old.stop.store(true, Ordering::Relaxed);
+        }
+        Some(stop)
+    }
+
+    /// Whether an install has just become slow.
+    pub fn mark_slow(&mut self, now: Instant) -> bool {
+        let mut changed = false;
+        for (package, run) in &self.runs {
+            if now.saturating_duration_since(run.started) >= SLOW {
+                let shown = self.installs.insert(*package, Install::Slow);
+                changed |= shown != Some(Install::Slow);
+            }
+        }
+        changed
+    }
+
     /// The check decides whether an install worked, not winget's exit code.
-    fn installed(&mut self, package: Package, check: Check) {
+    fn installed(&mut self, package: Package, stop: &Arc<AtomicBool>, check: Check) {
         self.checked(check);
+        let current = |run: &Run| Arc::ptr_eq(&run.stop, stop);
+        if !self.runs.get(&package).is_some_and(current) {
+            // A newer attempt has replaced this one.
+            return;
+        }
+        self.runs.remove(&package);
         if (self.doctor.as_ref()).is_some_and(|report| report.has(package)) {
             self.installs.remove(&package);
         } else {
@@ -201,18 +250,17 @@ pub fn check_tools(state: &mut State) {
 
 pub fn install(state: &mut State, package: Package) {
     let Some(app) = state.app.clone() else { return };
-    let running = Install::Running;
-    if state.connections.installs.insert(package, running) == Some(running) {
+    let Some(stop) = state.connections.start(package, Instant::now()) else {
         return;
-    }
+    };
     let streamlink = state.settings.streamlink.clone();
     watching::blocking(
         &app,
         move |_| {
-            doctor::install(package);
-            check(&streamlink)
+            doctor::install(package, &stop);
+            (stop, check(&streamlink))
         },
-        move |state, check, _| state.connections.installed(package, check),
+        move |state, (stop, check), _| state.connections.installed(package, &stop, check),
     );
 }
 
@@ -423,25 +471,49 @@ mod tests {
         }
     }
 
+    fn state(connections: &Connections, package: Package) -> Option<Install> {
+        connections.installs.get(&package).copied()
+    }
+
     #[test]
     fn an_install_only_worked_when_the_tool_is_there() {
         let mut connections = Connections::default();
         let start = Instant::now();
-        connections.installs.insert(Package::Mpv, Install::Running);
-        connections
-            .installs
-            .insert(Package::Chatterino7, Install::Running);
+        let first = connections.start(Package::Mpv, start).unwrap();
+        connections.start(Package::Chatterino7, start).unwrap();
 
-        connections.installed(Package::Mpv, (start, report(false)));
-        let state = |c: &Connections, package| c.installs.get(&package).copied();
+        connections.installed(Package::Mpv, &first, (start, report(false)));
         assert!(state(&connections, Package::Mpv) == Some(Install::Failed));
         assert!(state(&connections, Package::Chatterino7) == Some(Install::Running));
 
         let later = start + Duration::from_secs(1);
-        connections.installed(Package::Mpv, (later, report(true)));
+        let second = connections.start(Package::Mpv, later).unwrap();
+        connections.installed(Package::Mpv, &second, (later, report(true)));
         assert!(state(&connections, Package::Mpv).is_none());
         // A check from before the install that only reports now.
         connections.checked((start, report(false)));
         assert!(connections.doctor.is_some_and(|report| report.mpv.found));
+    }
+
+    #[test]
+    fn a_slow_install_can_be_started_over() {
+        let mut connections = Connections::default();
+        let start = Instant::now();
+        let first = connections.start(Package::Mpv, start).unwrap();
+        assert!(!connections.mark_slow(start + SLOW - Duration::from_secs(1)));
+        assert!(connections.start(Package::Mpv, start).is_none());
+
+        let later = start + SLOW;
+        assert!(connections.mark_slow(later));
+        assert!(!connections.mark_slow(later));
+        assert!(state(&connections, Package::Mpv) == Some(Install::Slow));
+        assert!(!first.load(Ordering::Relaxed));
+
+        let second = connections.start(Package::Mpv, later).unwrap();
+        assert!(first.load(Ordering::Relaxed) && !second.load(Ordering::Relaxed));
+        connections.installed(Package::Mpv, &first, (later, report(false)));
+        assert!(state(&connections, Package::Mpv) == Some(Install::Running));
+        connections.installed(Package::Mpv, &second, (later, report(false)));
+        assert!(state(&connections, Package::Mpv) == Some(Install::Failed));
     }
 }

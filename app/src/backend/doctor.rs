@@ -1,6 +1,8 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut cmd = Command::new(program);
@@ -65,8 +67,8 @@ fn has_winget() -> bool {
 }
 
 /// Install a package and wait for it. Windows may ask for permission meanwhile.
-/// Whether it worked is for `run_doctor` to say.
-pub fn install(package: Package) {
+/// Whether it worked is for `run_doctor` to say. `stop` ends winget early.
+pub fn install(package: Package, stop: &AtomicBool) {
     let id = package.id();
     let outcome = hidden_command("winget")
         .args(["install", "--exact", "--id", id, "--source", "winget"])
@@ -75,12 +77,29 @@ pub fn install(package: Package) {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
+        .spawn()
+        .and_then(|child| wait(child, stop));
     let outcome = match outcome {
-        Ok(status) => status.to_string(),
+        Ok(Some(status)) => status.to_string(),
+        Ok(None) => "stopped".into(),
         Err(error) => error.to_string(),
     };
     crate::diagnostics::log_line(&format!("winget install {id}: {outcome}"));
+}
+
+/// The exit status, or nothing if `stop` ended the process.
+fn wait(mut child: Child, stop: &AtomicBool) -> std::io::Result<Option<ExitStatus>> {
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if stop.load(Ordering::Relaxed) {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
 }
 
 /// Find the first executable matching any of `names` on PATH.
@@ -583,5 +602,22 @@ mod tests {
             "doctor should find winget mpv at {}",
             winget.display()
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_program_that_hangs_can_be_stopped() {
+        let child = hidden_command("ping")
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let stop = std::sync::Arc::<AtomicBool>::default();
+        let stopping = stop.clone();
+        let waiting = std::thread::spawn(move || wait(child, &stopping).unwrap());
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!waiting.is_finished());
+        stop.store(true, Ordering::Relaxed);
+        assert!(waiting.join().unwrap().is_none());
     }
 }

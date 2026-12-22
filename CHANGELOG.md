@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Install mpv and Chatterino7 with one click**, in the setup wizard and under **About**, if they are missing. Rillmux downloads them through `winget`. Without `winget` the steps to install them yourself are shown as before.
+- **Install mpv and Chatterino7 with one click**, in the setup wizard and under **About**, if they are missing. Rillmux downloads them through `winget`. An install that takes longer than five minutes can be started over. Without `winget` the steps to install them yourself are shown as before.
 - The setup wizard has a step for Chatterino7. It is optional.
 
 ### Planned

@@ -166,6 +166,12 @@ pub static ALL: &[Scene] = &[
         let installs = &mut s.connections.installs;
         installs.insert(Package::Mpv, Install::Running);
     }),
+    ("onboarding-player-slow", |s| {
+        onboarding(s, 1);
+        missing_player(s);
+        let installs = &mut s.connections.installs;
+        installs.insert(Package::Mpv, Install::Slow);
+    }),
     ("onboarding-player-failed", |s| {
         onboarding(s, 1);
         missing_player(s);

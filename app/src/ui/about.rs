@@ -233,14 +233,15 @@ fn install_action(package: Package, state: Option<Install>, t: &Theme) -> El {
         Package::Chatterino7 => ("onboarding:installChatterino", Look::Secondary),
     };
     let running = state == Some(Install::Running);
-    let label = if running {
-        "onboarding:installing"
-    } else {
-        label
+    let label = match state {
+        Some(Install::Running) => "onboarding:installing",
+        Some(Install::Slow) => "onboarding:installRetry",
+        _ => label,
     };
     let (note, color) = match state {
         None => ("onboarding:installNote", t.muted),
         Some(Install::Running) => ("onboarding:installWait", t.muted),
+        Some(Install::Slow) => ("onboarding:installSlow", t.text),
         Some(Install::Failed) => ("onboarding:installFailed", t.danger_text),
     };
     col()

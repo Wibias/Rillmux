@@ -151,6 +151,7 @@ fn pin_card(s: &State, item: &Stream, width: f32, t: &Theme) -> El {
     let menu_stream = item.clone();
     row()
         .key(format!("pin-card-{}", item.id))
+        .on_hover_change(stream::look_up(item))
         .size(width, PIN_ROW)
         .padding(6.4)
         .gap(8.8)

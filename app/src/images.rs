@@ -7,20 +7,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rune::{Image, ImageCache, ImageId, Waker};
-use tokio::sync::Semaphore;
 
-use crate::host;
+use crate::{host, pictures};
 
 /// Enough for every list; past it the map is rebuilt from what is on screen.
 const MAX_REMEMBERED: usize = 600;
-/// Rune's own fetchers stop at 4, which leaves most of a page waiting.
-const DOWNLOADS: usize = 24;
-const MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// Small pictures keep this many pixels per point: sharp up to 200% scaling.
 const SMALL_SCALE: f32 = 2.0;
 
 /// A failed download is tried again by the first frame after this long.
-const RETRY: Duration = Duration::from_secs(30);
+const RETRY: Duration = Duration::from_secs(10);
 
 type Bytes = Arc<[u8]>;
 
@@ -74,7 +70,7 @@ pub struct Images {
     slots: RefCell<HashMap<String, Slot>>,
 }
 
-fn image_id(url: &str) -> ImageId {
+pub fn image_id(url: &str) -> ImageId {
     let mut id = ImageId::default();
     for (salt, chunk) in id.chunks_mut(8).enumerate() {
         let mut hasher = DefaultHasher::new();
@@ -86,21 +82,6 @@ fn image_id(url: &str) -> ImageId {
 
 fn base(url: &str) -> &str {
     url.split('?').next().unwrap_or(url)
-}
-
-async fn download(url: &str) -> Option<Bytes> {
-    static TURNS: Semaphore = Semaphore::const_new(DOWNLOADS);
-    let _turn = TURNS.acquire().await.ok()?;
-    let reply = crate::http::shared_client().get(url).send().await.ok()?;
-    let mut reply = reply.error_for_status().ok()?;
-    let mut bytes = Vec::new();
-    while let Some(chunk) = reply.chunk().await.ok()? {
-        if (bytes.len() + chunk.len()) as u64 > MAX_BYTES {
-            return None;
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Some(bytes.into())
 }
 
 impl Images {
@@ -140,7 +121,7 @@ impl Images {
         self.load(slot.clone(), url, |loader, _| {
             let (url, inbox, waker) = (url.to_owned(), self.inbox.clone(), loader.waker.clone());
             host::spawn(async move {
-                let bytes = download(&url).await;
+                let bytes = pictures::download(&url).await.map(Bytes::from);
                 let mut inbox = inbox.lock().unwrap_or_else(|e| e.into_inner());
                 inbox.push(Arrival {
                     slot,

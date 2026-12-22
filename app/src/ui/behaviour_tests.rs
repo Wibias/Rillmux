@@ -318,3 +318,21 @@ fn escape_in_an_empty_search_keeps_the_page() {
     key(&mut rt, Key::Escape);
     assert_eq!(rt.state.followed_page, 1);
 }
+
+#[test]
+fn a_stream_is_looked_up_only_while_the_pointer_rests_on_it() {
+    let mut rt = open(|_| {});
+    let card = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref().is_some_and(|k| k.contains("-card-")))
+        .expect("a stream card");
+    let [x, y, w, h] = card.rect;
+    assert_eq!(rt.state.watching.hovered, None);
+    rt.pointer_move(x + w / 2.0, y + h / 2.0);
+    settle(&mut rt);
+    assert!(rt.state.watching.hovered.is_some());
+    rt.pointer_move(2.0, 2.0);
+    settle(&mut rt);
+    assert_eq!(rt.state.watching.hovered, None);
+}

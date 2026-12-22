@@ -11,7 +11,7 @@ use crate::settings::{ChatProvider, Layout, MainSide};
 use crate::state::State;
 use crate::streaming::StreamSession;
 use crate::theme::Theme;
-use crate::twitch::{thumbnail, Channel, Stream};
+use crate::twitch::{Channel, Stream};
 use crate::{format, icons, watching};
 
 const SLOT: f32 = 56.0;
@@ -258,10 +258,7 @@ fn live_card(s: &State, live: &Stream, full: bool, t: &Theme) -> El {
     let mut thumb = el()
         .size(LIVE_CARD - 2.0, (LIVE_CARD - 2.0) * 9.0 / 16.0)
         .fill(t.sunken);
-    if let Some(image) = s
-        .images
-        .get(&thumbnail(&live.thumbnail_url, 320, 180, s.now))
-    {
+    if let Some(image) = s.images.get(&stream::preview_url(live, s.now)) {
         thumb = thumb.pixels_fit(image.pixels(), SurfaceFit::Fill);
     }
     let viewers = format!("{} viewers", format::viewers(live.viewer_count));
@@ -289,6 +286,7 @@ fn live_card(s: &State, live: &Stream, full: bool, t: &Theme) -> El {
     // The edge as a box of its own: a border would vanish behind the picture's corners.
     col()
         .key(format!("live-{}", live.id))
+        .on_hover_change(stream::look_up(live))
         .w(LIVE_CARD)
         .padding(1.0)
         .radius(CARD)

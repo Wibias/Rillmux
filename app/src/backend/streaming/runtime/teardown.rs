@@ -177,6 +177,7 @@ fn remaining_chat_channels(remaining: &[String], last: &str) -> Vec<String> {
 }
 
 pub fn stop_all(state: &StreamingState) -> Result<(), StreamError> {
+    discard_prepared(state, |_| true);
     let sessions: Vec<_> = {
         let mut map = state
             .inner

@@ -20,6 +20,8 @@ use crate::viewer_presence::{self, ViewerPresenceTarget};
 const MAX_STREAMS: usize = 8;
 /// Players report ready in bursts; tile once after the last.
 const LAYOUT_DELAY: Duration = Duration::from_millis(100);
+/// A pointer that rests this long on a stream may be about to click it.
+const REST: Duration = Duration::from_millis(150);
 
 /// The Chatterino windows that should be open.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -50,6 +52,8 @@ pub struct Watching {
     pub slots: Vec<String>,
     pub error: Option<String>,
     pub active_chat: Option<String>,
+    /// The login under the pointer.
+    pub hovered: Option<String>,
     /// Logins between the click and their session.
     pub starting: Vec<String>,
     sources: HashMap<String, Stream>,
@@ -448,6 +452,46 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
         slot_count: Some(slots.len() as u32),
         layout: Some(streaming.multistream_layout.as_str().into()),
     }
+}
+
+/// Look a stream up while the pointer rests on it, so a click only plays it.
+pub fn hover(state: &mut State, stream: &Stream, over: bool) {
+    let login = stream.login();
+    let hovered = &mut state.watching.hovered;
+    if !over {
+        hovered.take_if(|known| *known == login);
+        return;
+    }
+    *hovered = Some(login.clone());
+    let Some(app) = state.app.clone() else { return };
+    let stream = stream.clone();
+    host::spawn(async move {
+        tokio::time::sleep(REST).await;
+        app.ui().update_if(move |state, _| {
+            if state.watching.hovered.as_ref() == Some(&login) {
+                prepare(state, &stream);
+            }
+            false
+        });
+    });
+}
+
+fn prepare(state: &State, stream: &Stream) {
+    let Some(app) = state.app.clone() else { return };
+    if state.watching.open_channels().contains(&stream.login()) {
+        return;
+    }
+    let request = launch_request(&state.settings, stream, &state.watching);
+    host::runtime().spawn_blocking(move || {
+        use crate::host::HostExt;
+        let Some(streaming) = app.shared_streaming() else {
+            return;
+        };
+        // The click reports what is wrong.
+        if let Err(error) = streaming::prepare_stream(&streaming, &request) {
+            diagnostics::log_line(&format!("[prepare] {error}"));
+        }
+    });
 }
 
 pub fn watch(state: &mut State, stream: Stream) {

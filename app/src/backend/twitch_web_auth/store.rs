@@ -52,7 +52,15 @@ fn load_auth() -> Result<Option<StoredWebsiteAuth>, TwitchWebAuthError> {
     Ok(Some(auth))
 }
 
+static LOGIN_CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// Tells whether a login passed to Streamlink earlier may be out of date.
+pub(crate) fn login_changes() -> u64 {
+    LOGIN_CHANGES.load(Ordering::SeqCst)
+}
+
 fn save_auth(auth: &StoredWebsiteAuth) -> Result<(), TwitchWebAuthError> {
+    LOGIN_CHANGES.fetch_add(1, Ordering::SeqCst);
     let payload = serde_json::to_string(auth)?;
     entry_for(KEYRING_SERVICE)?
         .set_password(&payload)
@@ -60,6 +68,7 @@ fn save_auth(auth: &StoredWebsiteAuth) -> Result<(), TwitchWebAuthError> {
 }
 
 fn clear_auth() -> Result<(), TwitchWebAuthError> {
+    LOGIN_CHANGES.fetch_add(1, Ordering::SeqCst);
     delete_service(KEYRING_SERVICE)?;
     delete_service(KEYRING_SERVICE_LEGACY)
 }

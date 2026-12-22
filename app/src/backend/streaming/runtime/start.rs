@@ -24,11 +24,7 @@ fn streamlink_selector(quality: &str) -> String {
     choices.join(",")
 }
 
-pub fn start_stream(
-    app: &AppHandle,
-    state: &SharedStreaming,
-    req: LaunchRequest,
-) -> Result<StreamSession, StreamError> {
+fn stream_channel(req: &LaunchRequest) -> Result<String, StreamError> {
     let channel = req.channel.trim().trim_start_matches('#').to_lowercase();
     if channel.is_empty() {
         return Err(StreamError::Message("channel is empty".into()));
@@ -44,9 +40,13 @@ pub fn start_stream(
             "invalid channel name: {channel}"
         )));
     }
+    Ok(channel)
+}
 
+fn stream_quality(req: &LaunchRequest) -> Result<String, StreamError> {
     let quality = req
         .quality
+        .clone()
         .filter(|q| !q.is_empty())
         .unwrap_or_else(|| "best".into());
     // Quality is passed as a bare CLI argument to Streamlink; restrict it to
@@ -61,12 +61,66 @@ pub fn start_stream(
             "invalid quality selector: {quality}"
         )));
     }
-    let source = req.streamlink_source.as_deref().unwrap_or("bundled");
+    Ok(quality)
+}
+
+/// Everything but the login file, the output, and the stream itself.
+fn streamlink_options(req: &LaunchRequest) -> Vec<String> {
+    let mut args: Vec<String> = Vec::new();
+    if req.low_latency.unwrap_or(false) {
+        args.push("--twitch-low-latency".into());
+    }
+    if req.disable_ads.unwrap_or(false) {
+        args.push("--twitch-disable-ads".into());
+    }
+    if req.webbrowser.unwrap_or(false) {
+        args.push("--webbrowser".into());
+        args.push("yes".into());
+        if req.webbrowser_headless.unwrap_or(true) {
+            args.push("--webbrowser-headless".into());
+            args.push("yes".into());
+        }
+        if let Some(exec) = req
+            .webbrowser_executable
+            .as_deref()
+            .filter(|s| !s.is_empty())
+        {
+            args.push("--webbrowser-executable".into());
+            args.push(exec.to_string());
+        }
+    } else {
+        args.push("--webbrowser".into());
+        args.push("no".into());
+    }
+    if let Some(delay) = req.retry_streams {
+        args.push("--retry-streams".into());
+        args.push(delay.to_string());
+    }
+    if let Some(max) = req.retry_max {
+        args.push("--retry-max".into());
+        args.push(max.to_string());
+    }
+    if req.player_no_close.unwrap_or(false) {
+        args.push("--player-no-close".into());
+    }
+    // Parallel segment fetch + stream data as it arrives (faster first frame).
+    args.push("--stream-segment-threads".into());
+    args.push("3".into());
+    args.push("--hls-segment-stream-data".into());
+    args
+}
+
+pub fn start_stream(
+    app: &AppHandle,
+    state: &SharedStreaming,
+    req: LaunchRequest,
+) -> Result<StreamSession, StreamError> {
+    let channel = stream_channel(&req)?;
+    let quality = stream_quality(&req)?;
+    let lookup = Lookup::new(&req)?;
     let player_id = req.player_id.as_deref().unwrap_or("mpv");
     let auto_catch_up = req.auto_catch_up.unwrap_or(false);
 
-    let (streamlink, _source_label) =
-        resolve_streamlink(source, req.streamlink_custom_path.as_deref())?;
     let player = resolve_player(player_id, req.player_custom_path.as_deref())?;
 
     let title = req.title.clone().unwrap_or_else(|| channel.clone());
@@ -87,12 +141,17 @@ pub fn start_stream(
     let mut fast_player: Option<FastPlayer> = None;
     let mut fast_ctx: Option<Arc<FastPlayerCtx>> = None;
     let mut use_fast = false;
+    let mut prepared: Option<Prepared> = None;
     let mut fast_pid: Option<u32> = None;
     #[cfg(windows)]
-    if player_id == "mpv" && req.player_input.as_deref().unwrap_or("default") == "default" {
+    if starts_fast(&req) {
         if let Some(player_path) = &player {
             let no_close = req.player_no_close.unwrap_or(false);
-            let port = free_loopback_port()?;
+            prepared = take_prepared(state, &lookup);
+            let port = match &prepared {
+                Some(prepared) => prepared.port,
+                None => free_loopback_port()?,
+            };
             let pipe = format!(r"\\.\pipe\rillmux-mpv-{}", Uuid::new_v4().simple());
             let dock_argv = mpv_dock_arg_parts(
                 &channel,
@@ -162,84 +221,22 @@ pub fn start_stream(
                     pipe,
                     no_close,
                 });
+            } else if let Some(prepared) = prepared.take() {
+                prepared.discard();
             }
         }
     }
 
-    let streamlink_auth_config = match crate::twitch_web_auth::streamlink_auth_config() {
-        Ok(config) => config,
-        Err(error) => {
-            close_fast_player(&mut fast_player, false);
-            return Err(StreamError::Message(error.to_string()));
-        }
-    };
-    let mut args: Vec<String> = Vec::new();
-    if let Some(config) = streamlink_auth_config.as_ref() {
-        args.push("--config".into());
-        args.push(config.path().to_string_lossy().into_owned());
-    }
-    if req.low_latency.unwrap_or(false) {
-        args.push("--twitch-low-latency".into());
-    }
-    if req.disable_ads.unwrap_or(false) {
-        args.push("--twitch-disable-ads".into());
-    }
-    if !use_fast {
+    let output = if use_fast {
+        serve_on(fast_ctx.as_ref().map_or(0, |fx| fx.port))
+    } else {
+        let mut args: Vec<String> = Vec::new();
         match req.player_input.as_deref().unwrap_or("default") {
             "fifo" => args.push("--player-fifo".into()),
             "http" => args.push("--player-continuous-http".into()),
             // "default" = stdin pipe (recommended). Passthrough is intentionally unsupported.
             _ => {}
         }
-    }
-    if req.webbrowser.unwrap_or(false) {
-        args.push("--webbrowser".into());
-        args.push("yes".into());
-        if req.webbrowser_headless.unwrap_or(true) {
-            args.push("--webbrowser-headless".into());
-            args.push("yes".into());
-        }
-        if let Some(exec) = req
-            .webbrowser_executable
-            .as_deref()
-            .filter(|s| !s.is_empty())
-        {
-            args.push("--webbrowser-executable".into());
-            args.push(exec.to_string());
-        }
-    } else {
-        args.push("--webbrowser".into());
-        args.push("no".into());
-    }
-    if let Some(delay) = req.retry_streams {
-        args.push("--retry-streams".into());
-        args.push(delay.to_string());
-    }
-    if let Some(max) = req.retry_max {
-        args.push("--retry-max".into());
-        args.push(max.to_string());
-    }
-    if req.player_no_close.unwrap_or(false) {
-        args.push("--player-no-close".into());
-    }
-    // Parallel segment fetch + stream data as it arrives (faster first frame).
-    args.push("--stream-segment-threads".into());
-    args.push("3".into());
-    args.push("--hls-segment-stream-data".into());
-    if use_fast {
-        // Serve the stream on loopback HTTP; the pre-launched mpv attaches
-        // via IPC once the watcher sees the printed URL.
-        let port = fast_ctx.as_ref().map(|fx| fx.port).unwrap_or(0);
-        args.push("--player-external-http".into());
-        // Loopback only — never expose the stream on the network.
-        args.push("--player-external-http-interface".into());
-        args.push("127.0.0.1".into());
-        args.push("--player-external-http-port".into());
-        args.push(port.to_string());
-        // Exit when the stream ends so the player can be cleaned up.
-        args.push("--player-external-http-continuous".into());
-        args.push("no".into());
-    } else {
         // Keep Streamlink's own title short so it doesn't override our mpv --title=.
         args.push("--title".into());
         args.push(mpv_window_title(&channel, &title));
@@ -264,9 +261,8 @@ pub fn start_stream(
                 args.push(player_args);
             }
         }
-    }
-    args.push(format!("twitch.tv/{channel}"));
-    args.push(streamlink_selector(&quality));
+        args
+    };
 
     let replace_existing = req.replace_existing.unwrap_or(false);
     let replace_ids = if replace_existing {
@@ -279,24 +275,23 @@ pub fn start_stream(
         Vec::new()
     };
 
-    let mut child_cmd = Command::new(&streamlink);
-    child_cmd
-        .args(&args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        child_cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    let mut child = match child_cmd.spawn() {
-        Ok(c) => c,
-        Err(e) => {
+    let detail = format!("channel={channel} prepared={}", prepared.is_some());
+    crate::diagnostics::log_event(
+        crate::diagnostics::DebugCategory::Windows,
+        "streamlink.use",
+        &detail,
+    );
+    let launched = prepared.map_or_else(|| lookup.launch(output), |known| Ok(known.streamlink));
+    let Streamlink {
+        mut child,
+        job,
+        auth_config,
+    } = match launched {
+        Ok(streamlink) => streamlink,
+        Err(error) => {
             // Don't leave the pre-launched idle player behind.
             close_fast_player(&mut fast_player, false);
-            return Err(e.into());
+            return Err(error);
         }
     };
 
@@ -333,9 +328,6 @@ pub fn start_stream(
 
     let handoff_done = Arc::new(AtomicBool::new(false));
     {
-        // Put the child in a kill-job BEFORE inserting: the player it spawns
-        // joins the job, so stop/prune can kill the whole tree.
-        let job = assign_job(&child);
         let mut map = state
             .inner
             .lock()
@@ -346,7 +338,7 @@ pub fn start_stream(
                 info: info.clone(),
                 child,
                 job,
-                _streamlink_auth_config: streamlink_auth_config,
+                _streamlink_auth_config: auth_config,
                 player: fast_player,
                 ready_at: None,
                 mpv_missing_since: None,

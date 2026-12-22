@@ -27,13 +27,11 @@ fn website_token_is_passed_via_ephemeral_config_not_process_command_line() {
     let token_load = auth_block.find("load_token()").expect("token load");
     assert!(cleanup < token_load);
 
-    let runtime_start = streaming
-        .find("let streamlink_auth_config = match")
-        .expect("streamlink auth config error handling");
-    let runtime_end = streaming[runtime_start..]
-        .find("let mut args")
-        .map(|offset| runtime_start + offset)
-        .expect("args after auth config");
-    let runtime_block = &streaming[runtime_start..runtime_end];
-    assert!(runtime_block.contains("close_fast_player(&mut fast_player, false);"));
+    // Without its login file Streamlink does not start, and the player closes.
+    let failure = streaming
+        .split_once("|| lookup.launch(output)")
+        .and_then(|(_, after)| after.split_once("return Err(error);"))
+        .expect("streamlink launch error handling")
+        .0;
+    assert!(failure.contains("close_fast_player(&mut fast_player, false);"));
 }

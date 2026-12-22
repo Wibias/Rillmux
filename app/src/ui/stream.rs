@@ -12,6 +12,7 @@ use crate::theme::Theme;
 use crate::twitch::{thumbnail, Stream};
 use crate::{format, icons, watching};
 
+/// One size for every page, so that each shows what another has loaded.
 const PREVIEW: (u32, u32) = (440, 248);
 /// Height of the viewers and time on a preview.
 const STATS: f32 = 19.0;
@@ -112,9 +113,19 @@ fn more_button(stream: &Stream, scope: &str, t: &Theme) -> El {
         })
 }
 
+pub fn preview_url(stream: &Stream, now_ms: i64) -> String {
+    thumbnail(&stream.thumbnail_url, PREVIEW.0, PREVIEW.1, now_ms)
+}
+
+/// For `on_hover_change` of what shows `stream`: a click then starts it faster.
+pub fn look_up(stream: &Stream) -> impl Fn(&mut State, bool, &mut Tx) + 'static {
+    let stream = stream.clone();
+    move |s, over, _| watching::hover(s, &stream, over)
+}
+
 /// Preview image that starts the stream.
 pub fn preview(s: &State, stream: &Stream, scope: &str, width: f32, play: f32, t: &Theme) -> El {
-    let url = thumbnail(&stream.thumbnail_url, PREVIEW.0, PREVIEW.1, s.now);
+    let url = preview_url(stream, s.now);
     let starting = s.watching.starting.contains(&stream.login());
     let mut frame = el()
         .key(format!("{scope}-watch-{}", stream.id))
@@ -213,6 +224,7 @@ pub fn card(s: &State, stream: &Stream, scope: &str, width: f32, t: &Theme) -> E
     );
     col()
         .key(format!("{scope}-card-{}", stream.id))
+        .on_hover_change(look_up(stream))
         .w(width)
         .h(width * 9.0 / 16.0 + CARD_BODY)
         .hover_group()
@@ -364,6 +376,7 @@ pub fn list_row(s: &State, stream: &Stream, scope: &str, t: &Theme) -> El {
     let cells = if open { cells.fill(t.sunken) } else { cells };
     col()
         .w_full()
+        .on_hover_change(look_up(stream))
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
         .child(cells)
         .children(open.then(|| detail(s, stream, scope, t)))

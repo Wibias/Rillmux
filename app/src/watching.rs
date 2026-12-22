@@ -10,6 +10,7 @@ use crate::diagnostics::{self, DebugCategory};
 use crate::host::{self, AppHandle};
 use crate::i18n::t;
 use crate::player_args;
+use crate::raids;
 use crate::settings::{ChatProvider, OpenMode, PlayerId, Settings};
 use crate::state::State;
 use crate::streaming::{self, LaunchRequest, StreamSession};
@@ -598,6 +599,10 @@ pub fn on_status(state: &mut State, payload: &serde_json::Value) {
 }
 
 pub fn stop(state: &mut State, id: String) {
+    let session = state.watching.sessions.iter().find(|s| s.id == id);
+    if let Some(channel) = session.map(|session| session.channel.clone()) {
+        raids::on_stop(state, Some(&channel));
+    }
     let Some(app) = state.app.clone() else { return };
     blocking(
         &app,
@@ -667,6 +672,7 @@ pub fn embedded_chat(state: &State) -> Option<String> {
 }
 
 pub fn stop_all(state: &mut State) {
+    raids::on_stop(state, None);
     let Some(app) = state.app.clone() else { return };
     blocking(
         &app,

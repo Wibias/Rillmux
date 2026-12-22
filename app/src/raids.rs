@@ -73,7 +73,8 @@ pub struct Raids {
     queue: Vec<Raid>,
     answered: Vec<((String, String), Instant)>,
     follow_at: Option<Instant>,
-    following: bool,
+    /// Being looked up, to be opened next.
+    following: Option<Raid>,
     window: Option<WindowHandle>,
 }
 
@@ -111,6 +112,22 @@ impl Raids {
                 .any(|s| !s.running && s.channel.eq_ignore_ascii_case(&raid.from_channel));
         }
         self.retain(|raid| raid.is_wanted(sessions));
+    }
+
+    /// The user stopped `channel`, or every stream.
+    fn stop_source(&mut self, channel: Option<&str>) {
+        let stopped = |raid: &Raid| {
+            channel.is_none_or(|channel| channel.eq_ignore_ascii_case(&raid.from_channel))
+        };
+        self.following.take_if(|raid| stopped(raid));
+        self.retain(|raid| !stopped(raid));
+    }
+
+    /// The target of `raid` is known. Returns whether to open it.
+    fn found(&mut self, raid: &Raid, sessions: &[StreamSession]) -> bool {
+        // Gone if the user stopped its stream meanwhile.
+        let current = self.following.take_if(|known| known.key() == raid.key());
+        current.is_some_and(|raid| raid.is_wanted(sessions))
     }
 
     /// Restart the countdown if another raid moved to the front.
@@ -152,6 +169,12 @@ pub fn on_raid(state: &mut State, payload: serde_json::Value) {
         Some(raid) => follow(state, raid),
         None => show(state),
     }
+}
+
+/// Called at the click: the session list only follows a moment later.
+pub fn on_stop(state: &mut State, channel: Option<&str>) {
+    state.raids.stop_source(channel);
+    show(state);
 }
 
 pub fn on_cancelled(state: &mut State, payload: serde_json::Value) {
@@ -253,9 +276,10 @@ fn open(app: &AppHandle, host: OverlayRect) -> WindowHandle {
 
 fn follow(state: &mut State, raid: Raid) {
     let Some(app) = state.app.clone() else { return };
-    if std::mem::replace(&mut state.raids.following, true) {
+    if state.raids.following.is_some() {
         return;
     }
+    state.raids.following = Some(raid.clone());
     log("raid.follow", &raid);
     state.raids.answered.push((raid.key(), Instant::now()));
     state.raids.drop_raid(&raid.key());
@@ -263,11 +287,9 @@ fn follow(state: &mut State, raid: Raid) {
     host::spawn(async move {
         let target = target(&raid).await;
         app.ui().update(move |state, _| {
-            state.raids.following = false;
-            if !raid.is_wanted(&state.watching.sessions) {
-                return;
+            if state.raids.found(&raid, &state.watching.sessions) {
+                watching::replace(state, &raid.from_channel, target);
             }
-            watching::replace(state, &raid.from_channel, target);
         });
     });
 }
@@ -347,6 +369,34 @@ mod tests {
         raids.follow_sessions(&[source]);
         raids.follow_sessions(&[]);
         assert_eq!(raids.queue.len(), 1);
+    }
+
+    #[test]
+    fn a_stop_during_the_lookup_wins_over_the_old_session_list() {
+        let mut state = State::default();
+        state.watching.sessions = vec![crate::ui::scenes::session("a", "ready")];
+        let id = state.watching.sessions[0].id.clone();
+        let raid = raid("A", "b", "go");
+        let stops: [&dyn Fn(&mut State); 2] =
+            [&watching::stop_all, &|s| watching::stop(s, id.clone())];
+        for stop in stops {
+            state.raids.following = Some(raid.clone());
+            stop(&mut state);
+            // Still listed until the list is read again.
+            assert!(!state.raids.found(&raid, &state.watching.sessions));
+        }
+        state.raids.following = Some(raid.clone());
+        on_stop(&mut state, Some("other"));
+        assert!(state.raids.found(&raid, &state.watching.sessions));
+    }
+
+    #[test]
+    fn a_stop_drops_the_raid_of_a_stream_that_had_ended() {
+        let mut state = State::default();
+        state.raids = Raids::sample("a", "b");
+        state.raids.queue[0].source_ended = true;
+        watching::stop_all(&mut state);
+        assert!(state.raids.queue.is_empty());
     }
 
     #[test]

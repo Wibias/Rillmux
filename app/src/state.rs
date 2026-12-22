@@ -542,7 +542,14 @@ impl State {
     /// Load more for a list that was already near its end when it could not.
     /// Only once: the list reports where it is again when it has grown.
     pub fn load_near_end(&mut self) {
-        if std::mem::take(&mut self.near_end) {
+        // Only Retry asks again after an error.
+        let failed = match self.route {
+            Route::Streams => self.streams.more_error.is_some(),
+            Route::Games => self.games.more_error.is_some(),
+            Route::Game { .. } => self.game_streams.more_error.is_some(),
+            _ => false,
+        };
+        if !failed && std::mem::take(&mut self.near_end) {
             self.load_more();
         }
     }
@@ -802,6 +809,21 @@ mod tests {
         assert_eq!(state.channel_quality.text, "");
         state.go_back();
         assert_eq!(state.channel_quality.text, "720p");
+    }
+
+    #[test]
+    fn a_background_reply_does_not_retry_a_failed_page() {
+        let mut state = State {
+            route: Route::Streams,
+            near_end: true,
+            ..State::default()
+        };
+        state.streams.more_error = Some("offline".into());
+        state.load_near_end();
+        assert!(state.near_end, "asked again without Retry");
+        state.streams.more_error = None;
+        state.load_near_end();
+        assert!(!state.near_end);
     }
 
     #[test]

@@ -52,6 +52,16 @@ const SECOND: Duration = Duration::from_secs(1);
 /// How long to stay minimized before giving up the graphics memory.
 const MINIMIZED: Duration = Duration::from_secs(5);
 
+/// Graphics memory for pictures. Without a limit, a window that other windows
+/// cover loses its pictures and does not get them back until the page changes.
+/// Pictures on screen count too, and past the limit a new one is dropped before
+/// it is first drawn, which leaves a blurred 64 pixel version. A preview takes
+/// 0.6 MB, so this fills a 4K screen.
+const PICTURES: GpuBudget = GpuBudget {
+    resident: 96 * 1024 * 1024,
+    volatile: 0,
+};
+
 type Scene = (&'static str, fn(&mut State));
 
 fn scenes() -> &'static [Scene] {
@@ -132,9 +142,7 @@ fn main() {
         // Two screen buffers scroll as smoothly here as three, for less memory.
         .frame_latency(1)
         .release_gpu_when_minimized(MINIMIZED)
-        // Without a budget, a window that other windows cover loses its pictures and
-        // does not get them back until the page changes. Zero keeps nothing extra.
-        .image_gpu_budget(Some(GpuBudget::default()))
+        .image_gpu_budget(Some(PICTURES))
         .on_close_request(desktop::on_close)
         .on_open_url(desktop::on_open_url)
         .on_quit(stop_backend);

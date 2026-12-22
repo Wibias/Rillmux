@@ -25,7 +25,7 @@ fn submit(s: &mut State, _: &mut Tx) {
 fn channel_result(s: &State, channel: &Channel, t: &Theme) -> El {
     let mut thumb = el()
         .size(108.0, 108.0 * 9.0 / 16.0)
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.sunken);
     if let Some(image) = s.images.small(&channel.thumbnail_url, 108.0) {
         thumb = thumb.pixels_fit(image.pixels(), SurfaceFit::Fit);
@@ -36,7 +36,12 @@ fn channel_result(s: &State, channel: &Channel, t: &Theme) -> El {
         &channel.display_name
     };
     let status = if channel.is_live {
-        line(tr("routes:liveBadge").to_uppercase(), 11.0, BOLD, t.danger)
+        line(
+            tr("routes:liveBadge").to_uppercase(),
+            11.0,
+            BOLD,
+            t.danger_text,
+        )
     } else {
         line(tr("routes:teamOffline"), 11.0, REGULAR, t.faint)
     };
@@ -53,7 +58,7 @@ fn channel_result(s: &State, channel: &Channel, t: &Theme) -> El {
         .padding(8.0)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .hover_fill(t.hover)
         .border(1.0, t.border)
@@ -107,7 +112,7 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme) -> El {
             t,
             None,
         );
-        return page.child(scroll_body("search", body.child(idle)));
+        return page.child(scroll_body("search", body.child(idle), t));
     }
     let width = content_width(cx);
     let nothing = tr("routes:searchEmpty");
@@ -136,7 +141,7 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme) -> El {
                 .children(rows.map(|games| game_row(s, games, card, height, t)))
         }
     };
-    page.child(scroll_body("search", body))
+    page.child(scroll_body("search", body, t))
 }
 
 fn open_team(s: &mut State, _: &mut Tx) {
@@ -183,6 +188,7 @@ pub fn teams(s: &State, t: &Theme) -> El {
     page.child(scroll_body(
         "teams",
         col().gap(16.0).child(form).child(idle),
+        t,
     ))
 }
 
@@ -203,7 +209,7 @@ pub fn team(s: &State, name: &str, cx: &Cx<State>, t: &Theme) -> El {
     // Twitch answers an unknown name with 404.
     let not_found = tr("routes:teamsNotFound");
     if let Some(panel) = placeholder(&s.team, not_found, not_found, width, t) {
-        return page.child(scroll_body("team", panel));
+        return page.child(scroll_body("team", panel, t));
     }
     let members = team
         .and_then(|team| team.users.as_deref())
@@ -212,6 +218,7 @@ pub fn team(s: &State, name: &str, cx: &Cx<State>, t: &Theme) -> El {
         return page.child(scroll_body(
             "team",
             empty(tr("routes:teamEmpty"), "", t, None),
+            t,
         ));
     }
     let live: Vec<&Stream> = s.team_live.items.iter().collect();
@@ -241,5 +248,5 @@ pub fn team(s: &State, name: &str, cx: &Cx<State>, t: &Theme) -> El {
     body = body
         .child(section(tr("routes:teamMembers"), t))
         .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(chips));
-    page.child(scroll_body("team", body))
+    page.child(scroll_body("team", body, t))
 }

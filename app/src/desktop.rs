@@ -290,6 +290,22 @@ mod tests {
         assert_eq!(choose(arrivals, &settings), ["d", "e", "a"]);
     }
 
+    /// Nothing is posted here: the first whole list only fills the memory.
+    #[test]
+    fn half_a_list_is_not_remembered() {
+        let mut state = State::default();
+        crate::ui::scenes::followed(&mut state);
+        state.settings.notifications.followed_online = true;
+        let user = state.auth.user_id().unwrap().to_owned();
+        state.followed.partial = true;
+        state.followed = std::mem::take(&mut state.followed).of(&user);
+        notify_live(&mut state);
+        assert!(state.live.known.is_none());
+        state.followed.partial = false;
+        notify_live(&mut state);
+        assert!(state.live.known.is_some());
+    }
+
     #[test]
     fn only_channels_that_came_online_are_announced() {
         let mut live = Live::default();

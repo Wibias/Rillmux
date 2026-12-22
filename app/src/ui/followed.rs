@@ -81,12 +81,9 @@ fn toolbar(s: &State, t: &Theme) -> El {
         &s.followed_search,
         tr("routes:followedSearch"),
         Some(&icons::SEARCH),
-        Some(&s.settings.hotkeys.focus_search),
+        crate::hotkeys::local_search(&s.settings.hotkeys),
         t,
-        |s| {
-            s.followed_page = 1;
-            &mut s.followed_search
-        },
+        |s| &mut s.followed_search,
         |_, _| {},
     );
     row()
@@ -106,8 +103,13 @@ fn toolbar(s: &State, t: &Theme) -> El {
                 Look::Secondary,
                 t,
             )
+            .child(
+                rune::icon(&icons::CHEVRON_DOWN, 14.0)
+                    .color(t.muted)
+                    .ml(6.0),
+            )
             .h(37.6)
-            .max_w(208.0)
+            .max_w(228.0)
             .on_press(open_sort_menu),
         )
         .child(view_button(s, FollowedView::Grid, t))
@@ -153,7 +155,7 @@ fn pin_card(s: &State, item: &Stream, width: f32, t: &Theme) -> El {
         .padding(6.4)
         .gap(8.8)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
         .hover_group()
@@ -228,7 +230,7 @@ fn pins(s: &State, pinned: &[&Stream], width: f32, page_height: f32, t: &Theme) 
         .w_full()
         .mb(17.6)
         .child(head)
-        .children((!collapsed).then_some(list))
+        .children((!collapsed).then(|| with_scroll_bar_beside(list, t)))
 }
 
 fn page_button(key: String, label: &str, help: &str, to: usize, enabled: bool, t: &Theme) -> El {
@@ -299,16 +301,6 @@ fn footer(s: &State, paging: &Paging, total: usize, has_pins: bool, t: &Theme) -
 
 /// Nothing matches: say why, and offer the way out.
 fn no_match(s: &State, t: &Theme) -> El {
-    if !s.followed_search.text.trim().is_empty() {
-        let clear = button(
-            "clear-search",
-            tr("routes:followedClearSearch"),
-            Look::Secondary,
-            t,
-        )
-        .on_press(|s: &mut State| s.followed_search.clear());
-        return empty(tr("routes:followedNoMatch"), "", t, Some(clear));
-    }
     let edit = button(
         "edit-filters",
         tr("routes:followedEditFilters"),
@@ -316,6 +308,26 @@ fn no_match(s: &State, t: &Theme) -> El {
         t,
     )
     .on_press(|s: &mut State| s.open_panel = Some(FILTERS));
+    if !s.followed_search.text.trim().is_empty() {
+        let clear = button(
+            "clear-search",
+            tr("routes:followedClearSearch"),
+            Look::Secondary,
+            t,
+        )
+        .on_press(|s: &mut State, tx: &mut Tx| {
+            s.followed_search.clear();
+            tx.focus(SEARCH, false);
+        });
+        let hides = s.settings.gui.hide_mature_followed;
+        let actions = row().gap(8.0).child(clear).children(hides.then_some(edit));
+        let hint = if hides {
+            tr("routes:followedMatureHidden")
+        } else {
+            ""
+        };
+        return empty(tr("routes:followedNoMatch"), hint, t, Some(actions));
+    }
     empty(tr("routes:followedFiltered"), "", t, Some(edit))
 }
 
@@ -325,21 +337,21 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
     let title = row()
         .gap(12.0)
         .items_baseline()
-        .child(line(tr("routes:followedTitle"), 26.4, 300, t.text).role("heading"))
+        .child(page_title(tr("routes:followedTitle"), t))
         .children((cx.window_size().0 >= LEDE_MIN).then(|| line(lede, 13.1, REGULAR, t.muted)));
     let bar = head(title, t).children(s.auth.logged_in().then(|| toolbar(s, t)));
     let page = col().w_full().h_full().child(bar);
     if !s.auth.logged_in() {
         if s.auth.loading {
             let skeleton = stream::skeleton(content_width(cx), t);
-            return page.child(scroll_body("followed-loading", skeleton));
+            return page.child(scroll_body("followed-loading", skeleton, t));
         }
         return page.child(login_required(tr("routes:followedLoginRequired"), t));
     }
     if s.open_panel == Some(FILTERS) {
         layer.push(filters_panel(s, t));
     }
-    // This page never scrolls, so the scrollbar's room is free too.
+    // This page itself never scrolls, so the scrollbar's room is free too.
     let width = content_width(cx) + SCROLLBAR;
     let feed = &s.followed;
     let error = tr("routes:followedError");
@@ -395,17 +407,22 @@ pub fn page(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
                 .map(|item| stream::list_row(s, item, "followed", t)),
         ),
     };
-    page.child(
-        body.child(
-            col()
-                .key(LIST)
-                .w_full()
-                .grow(1.0)
-                .flex_basis(0.0)
-                .min_h(0.0)
-                .clip_rounded(0.0)
-                .child(list),
-        )
-        .child(footer(s, &paging, rest.len(), has_pins, t)),
-    )
+    // The rows fit; only an open one can need more room.
+    let list = col()
+        .key(LIST)
+        .w_full()
+        .grow(1.0)
+        .flex_basis(0.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(list);
+    page.child(body.child(with_scroll_bar_beside(list, t)).child(footer(
+        s,
+        &paging,
+        rest.len(),
+        has_pins,
+        t,
+    )))
 }

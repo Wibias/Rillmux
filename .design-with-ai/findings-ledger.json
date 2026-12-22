@@ -1012,6 +1012,720 @@
       "disposition": "KEEP_JUSTIFIED",
       "reason": "Retain separate member actions and channel links. The shared menu supports keyboard dismissal here too.",
       "evidenceRef": "release0528-controls.log"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-035",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "HIGH",
+      "symptom": "The logo is a dark tile with six white bars; its small play mark disappears at 16-32 px and the tile disappears on dark surfaces.",
+      "acceptance": "The mark is recognisable at 16 px on dark and light surfaces and every icon file comes from one vector source.",
+      "evidenceRef": "render: before/followed-pins.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-036",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "The category on a stream card is cut to two letters because it shares a line with viewers and uptime.",
+      "acceptance": "At 1280x880 the category has a line of its own; viewers and uptime stay visible on the card.",
+      "evidenceRef": "render: before/followed-pins.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-037",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "Stop is the filled accent button in every row, so ending a stream looks like the main action.",
+      "acceptance": "Stop is not accent-filled and is told apart from Mute and Chat.",
+      "evidenceRef": "render: before/watching.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-038",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "Secondary buttons on cards have the fill of the card and read as outlined text.",
+      "acceptance": "Buttons have a fill of their own that differs from the page and from cards in the dark theme.",
+      "evidenceRef": "render: before/about.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-039",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "Page titles are thin (300) next to bold navigation, and corner radii and section labels are inconsistent.",
+      "acceptance": "One bold page title style, two named radii, and no uppercase section labels.",
+      "evidenceRef": "render: before/sheet.png (1280x880, 2026-12-22)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-001",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "List play buttons stay neutral; accent fill only on the navigation count.",
+      "evidenceRef": "rev/fd/followed-list.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-002",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Recomputed from theme.rs: every text colour is at least 4.5:1 on each surface it is used on, dark and light.",
+      "evidenceRef": "app/src/theme.rs"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-003",
+      "disposition": "RESOLVED",
+      "reason": "accessibility tree: 28x28 before, 40x40 after; other scenes pixel-identical",
+      "evidenceRef": "accessibility tree: 28x28 before, 40x40 after; other scenes pixel-identical"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-004",
+      "disposition": "UNVERIFIED",
+      "reason": "No scene shows Watching without streams; the source has a title, a text and one Browse button.",
+      "evidenceRef": "render: before-watching.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-006",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Cards show the avatar, or the initial until it is there, with name, title and category.",
+      "evidenceRef": "rev/fd/followed.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-013",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Interaction colours are typed fields of Theme; hover and selected states render in both themes.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-014",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Hover shows the play mark in the centre; LIVE, viewers and time stay readable.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-015",
+      "disposition": "RESOLVED",
+      "reason": "accessibility tree: 72.0 x 40.5; no badge in the list",
+      "evidenceRef": "accessibility tree: 72.0 x 40.5; no badge in the list"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-016",
+      "disposition": "UNVERIFIED",
+      "reason": "Scrollbars were not measured in this run.",
+      "evidenceRef": "render: docs/screenshots/design-refresh/multistream-after.jpg; live render: /multistream at 1264x791"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-017",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "A hovered row gets a neutral surface in dark and light.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-021",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "feed.rs and state.rs tests: no repeats, a repeated cursor ends the list, a background reply does not retry a failed page.",
+      "evidenceRef": "cargo test: feed, state"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-022",
+      "disposition": "UNVERIFIED",
+      "reason": "First-load notifications were not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/browse-log.json, firstFail.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-023",
+      "disposition": "UNVERIFIED",
+      "reason": "Search recovery and Escape were not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/nomatch.png, mature.png, ctrlK.png, filter.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-024",
+      "disposition": "UNVERIFIED",
+      "reason": "Opening the last list row was not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/listMedium.png, detail.png, states-full.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-025",
+      "disposition": "UNVERIFIED",
+      "reason": "The toolbar fits at 1024x700; reaching the last pinned channel was not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/pinList.png, lightPins.png, manyPins.png, compact.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-032",
+      "disposition": "UNVERIFIED",
+      "reason": "Play buttons in the list now name their channel; Escape and arrow keys in the menu were not exercised in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/menu.png, states-full.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-033",
+      "disposition": "UNVERIFIED",
+      "reason": "First-load failure and pending login were not compared in this run.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/firstFail.png, empty.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-035",
+      "disposition": "RESOLVED",
+      "reason": "icon.ico at 16, 24, 32 px on dark, light and grey; logo.svg rendered at 1024 px matches app-icon-source.png (mean difference 0.06 of 255)",
+      "evidenceRef": "icon.ico at 16, 24, 32 px on dark, light and grey; logo.svg rendered at 1024 px matches app-icon-source.png (mean difference 0.06 of 255)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-036",
+      "disposition": "RESOLVED",
+      "reason": "followed scene, dark and light, 1280x880 and 1024x700",
+      "evidenceRef": "followed scene, dark and light, 1280x880 and 1024x700"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-037",
+      "disposition": "RESOLVED",
+      "reason": "watching and multistream scenes, dark and light",
+      "evidenceRef": "watching and multistream scenes, dark and light"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-038",
+      "disposition": "RESOLVED",
+      "reason": "control #282436 against page #16141d and card #1e1b28; about scene",
+      "evidenceRef": "control #282436 against page #16141d and card #1e1b28; about scene"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-039",
+      "disposition": "RESOLVED",
+      "reason": "all 37 scenes; dialogs keep 14 and small badges and checkboxes 5",
+      "evidenceRef": "all 37 scenes; dialogs keep 14 and small badges and checkboxes 5"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-040",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "HIGH",
+      "symptom": "At 1024x700 with chat open a row shows no channel name at all.",
+      "acceptance": "At 1024x700 every row shows its channel name.",
+      "evidenceRef": "render: watching (1024x700, 2026-12-22)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-040",
+      "disposition": "RESOLVED",
+      "reason": "watching scene at 1024x700",
+      "evidenceRef": "watching scene at 1024x700"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-041",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "At 1024x700 the short status \"Playing\" is cut to \"Pla...\" while the category still takes room.",
+      "acceptance": "The category gives way before the status is cut.",
+      "evidenceRef": "render: rev/small/watching.png (1024x700, 2026-12-22)"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-041",
+      "disposition": "RESOLVED",
+      "reason": "watching scene at 1024x700 before and after",
+      "evidenceRef": "watching scene at 1024x700 before and after"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-042",
+      "route": "/",
+      "kind": "OTHER",
+      "priority": "HIGH",
+      "symptom": "Viewers and time on a stream card moved into the named preview button, so screen readers no longer read them.",
+      "acceptance": "The accessibility tree gives viewers and time for every card.",
+      "evidenceRef": "test: a_card_reads_out_the_numbers_on_its_preview fails on d3daca1"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "03711b05-09b8-4b1c-828a-e7aa17eb2a2d",
+      "id": "RMX-DESIGN-042",
+      "disposition": "RESOLVED",
+      "reason": "ui::stream test failed before and passes after; accessibility tree of the followed scene",
+      "evidenceRef": "ui::stream test failed before and passes after; accessibility tree of the followed scene"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-001",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/followed-list.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-002",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "theme.rs text colours are unchanged; the reviewer measured names, numbers and errors at 5.6:1 or better.",
+      "evidenceRef": "app/src/theme.rs"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-003",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "The code for this state is unchanged since the earlier run that measured it.",
+      "evidenceRef": "app/src/ui/stream.rs"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-004",
+      "disposition": "RESOLVED",
+      "reason": "test behaviour_tests::empty_watching_page_leads_to_streams; scene watching-empty",
+      "evidenceRef": "test behaviour_tests::empty_watching_page_leads_to_streams; scene watching-empty"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-006",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/followed.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-013",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "The code for this state is unchanged since the earlier run that measured it.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-014",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "The code for this state is unchanged since the earlier run that measured it.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-015",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/followed-list.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-016",
+      "disposition": "RESOLVED",
+      "reason": "test behaviour_tests::scroll_bars_are_drawn_inside_the_window; measured 3.4:1 dark, 2.99:1 light against the page",
+      "evidenceRef": "test behaviour_tests::scroll_bars_are_drawn_inside_the_window; measured 3.4:1 dark, 2.99:1 light against the page"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-017",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "The code for this state is unchanged since the earlier run that measured it.",
+      "evidenceRef": "rev/hover.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-021",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "feed.rs and state.rs tests pass on this source.",
+      "evidenceRef": "cargo test"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-022",
+      "disposition": "RESOLVED",
+      "reason": "tests behaviour_tests::part_of_the_list_is_counted_as_such and desktop::half_a_list_is_not_remembered",
+      "evidenceRef": "tests behaviour_tests::part_of_the_list_is_counted_as_such and desktop::half_a_list_is_not_remembered"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-023",
+      "disposition": "RESOLVED",
+      "reason": "tests behaviour_tests::ctrl_f_searches_the_followed_page, ctrl_f_keeps_the_job_the_user_gave_it, escape_empties_the_search_and_leaves_the_filter; scene followed-no-match",
+      "evidenceRef": "tests behaviour_tests::ctrl_f_searches_the_followed_page, ctrl_f_keeps_the_job_the_user_gave_it, escape_empties_the_search_and_leaves_the_filter; scene followed-no-match"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-024",
+      "disposition": "RESOLVED",
+      "reason": "tests behaviour_tests::list_rows_are_never_cut, a_row_opens_one_detail_at_a_time, details_of_the_last_row_scroll_into_view; scene followed-detail",
+      "evidenceRef": "tests behaviour_tests::list_rows_are_never_cut, a_row_opens_one_detail_at_a_time, details_of_the_last_row_scroll_into_view; scene followed-detail"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-025",
+      "disposition": "RESOLVED",
+      "reason": "test behaviour_tests::every_pinned_channel_can_be_reached; scene followed-pins at 1024x700",
+      "evidenceRef": "test behaviour_tests::every_pinned_channel_can_be_reached; scene followed-pins at 1024x700"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-032",
+      "disposition": "UNVERIFIED",
+      "reason": "Focus return and channel names are tested. Arrow keys inside the native Windows menu were not tried in a real window.",
+      "evidenceRef": "7aa4a4b / local production preview with synthetic data / before/menu.png, states-full.json"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-033",
+      "disposition": "RESOLVED",
+      "reason": "test behaviour_tests::failed_empty_and_waiting_lists_differ",
+      "evidenceRef": "test behaviour_tests::failed_empty_and_waiting_lists_differ"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-035",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Logo and icon files are unchanged since the earlier run.",
+      "evidenceRef": "assets/logo.svg"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-036",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/followed.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-037",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/watching.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-038",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/about.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-039",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_dark/settings.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-040",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_small/watching.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-041",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "Looked at again in this run by the independent reviewer in both themes; no regression.",
+      "evidenceRef": "f_small/watching.png"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-042",
+      "disposition": "KEEP_JUSTIFIED",
+      "reason": "a_card_reads_out_the_numbers_on_its_preview passes on this source.",
+      "evidenceRef": "app/src/ui/stream.rs"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-043",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "Results of a finished poll are faded below 4.5:1.",
+      "acceptance": "Names, numbers and \"Voted\" measure at least 4.5:1.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-01"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-043",
+      "disposition": "RESOLVED",
+      "reason": "reviewer measured 5.6:1 or better in both themes",
+      "evidenceRef": "reviewer measured 5.6:1 or better in both themes"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-044",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "The edge of an empty checkbox hardly differs from the card.",
+      "acceptance": "The edge measures at least 3:1 against the card.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-02"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-044",
+      "disposition": "RESOLVED",
+      "reason": "reviewer measured 5.2:1 dark and 6.2:1 light",
+      "evidenceRef": "reviewer measured 5.2:1 dark and 6.2:1 light"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-045",
+      "route": "/",
+      "kind": "DETAIL",
+      "priority": "MEDIUM",
+      "symptom": "A failed list shows the code network_unavailable.",
+      "acceptance": "A sentence says what to check.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-03"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-045",
+      "disposition": "RESOLVED",
+      "reason": "test behaviour_tests::failed_empty_and_waiting_lists_differ; reviewer saw no code",
+      "evidenceRef": "test behaviour_tests::failed_empty_and_waiting_lists_differ; reviewer saw no code"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-046",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "The sort control does not show that it opens a menu.",
+      "acceptance": "It shows the same arrow as other menus.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-04"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-046",
+      "disposition": "RESOLVED",
+      "reason": "followed scene, both themes and 1024x700",
+      "evidenceRef": "followed scene, both themes and 1024x700"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-047",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "The last settings row draws a line right above the edge of its card.",
+      "acceptance": "One line closes the card.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-05"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-047",
+      "disposition": "RESOLVED",
+      "reason": "settings scene, both themes",
+      "evidenceRef": "settings scene, both themes"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-048",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "A picture covers the rounded border of a multistream card.",
+      "acceptance": "The border is unbroken at the corners.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-06"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-048",
+      "disposition": "RESOLVED",
+      "reason": "multistream scene at 8x zoom",
+      "evidenceRef": "multistream scene at 8x zoom"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-049",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "Stop all looks unlike Stop.",
+      "acceptance": "Both use the same look.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-07"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-049",
+      "disposition": "RESOLVED",
+      "reason": "watching and multistream scenes, both themes",
+      "evidenceRef": "watching and multistream scenes, both themes"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-050",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "The reorder hint appears twice and nothing shows that the cards scroll.",
+      "acceptance": "One hint and a visible scroll bar.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-08"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-050",
+      "disposition": "RESOLVED",
+      "reason": "multistream scene",
+      "evidenceRef": "multistream scene"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-051",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "The account row does not show that it opens a menu.",
+      "acceptance": "The row shows an arrow.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-09"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-051",
+      "disposition": "RESOLVED",
+      "reason": "all scenes with the navigation",
+      "evidenceRef": "all scenes with the navigation"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-052",
+      "route": "shell",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "Letters of text at about 13 points are set slightly wide.",
+      "acceptance": "Spacing looks even at 13 points in both themes.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-10"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-052",
+      "disposition": "UNVERIFIED",
+      "reason": "Left for after 0.6.0; the reviewer agreed that it can wait.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-10"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-053",
+      "route": "/watching",
+      "kind": "VISUAL",
+      "priority": "MEDIUM",
+      "symptom": "At 1024x700 with chat open the status and the game of a stream are cut.",
+      "acceptance": "A 14 character name and \"Waiting for pre-roll ads...\" are readable and every button can be reached.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-11"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-053",
+      "disposition": "RESOLVED",
+      "reason": "test behaviour_tests::open_streams_stay_readable_beside_the_chat; watching scene at 1024x700 and 1280x880",
+      "evidenceRef": "test behaviour_tests::open_streams_stay_readable_beside_the_chat; watching scene at 1024x700 and 1280x880"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-054",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "The price of a reward that costs too much is faded to 2.5:1.",
+      "acceptance": "Name, reason and price measure at least 4.5:1 and the row looks unavailable.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-12"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-054",
+      "disposition": "RESOLVED",
+      "reason": "reviewer measured 7.3:1 or better",
+      "evidenceRef": "reviewer measured 7.3:1 or better"
+    },
+    {
+      "type": "FOUND",
+      "id": "RMX-DESIGN-055",
+      "route": "/",
+      "kind": "VISUAL",
+      "priority": "LOW",
+      "symptom": "Nothing shows that a list row opens.",
+      "acceptance": "A closed row and an open row each show an arrow.",
+      "evidenceRef": "Independent review of the 0.6.0 images, 2026-12-22, IR-13"
+    },
+    {
+      "type": "REVIEWED",
+      "runId": "be361cc3-60ba-4a0e-913e-2bbf40f75ac7",
+      "id": "RMX-DESIGN-055",
+      "disposition": "RESOLVED",
+      "reason": "followed-list and followed-detail scenes, both themes and 1024x700",
+      "evidenceRef": "followed-list and followed-detail scenes, both themes and 1024x700"
     }
   ]
 }

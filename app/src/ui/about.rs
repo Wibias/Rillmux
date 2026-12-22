@@ -19,7 +19,7 @@ fn card(t: &Theme) -> El {
         .max_w(760.0)
         .padding(16.0)
         .gap(12.0)
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
 }
@@ -38,7 +38,7 @@ fn connection(label: &str, tone: Tone, text: String, t: &Theme) -> El {
         Tone::Pending => t.accent_light,
         Tone::Warning => Color::srgb(0xf5a623),
         Tone::Off => t.faint,
-        Tone::Error => t.danger,
+        Tone::Error => t.danger_text,
     };
     row()
         .w_full()
@@ -169,7 +169,7 @@ fn connection_card(s: &State, t: &Theme) -> El {
             ),
         )
         .children(points::describe(s).map(|(text, failed)| {
-            let color = if failed { t.danger } else { t.muted };
+            let color = if failed { t.danger_text } else { t.muted };
             paragraph(format!("Channel Points: {text}"), 12.5, color).key("points-status")
         }))
         .children(s.auth.logged_in().then(|| {
@@ -202,7 +202,7 @@ pub fn command(label: &str, text: &'static str, t: &Theme) -> El {
                 .w_full()
                 .px(9.6)
                 .py(7.0)
-                .radius(4.0)
+                .radius(RADIUS)
                 .fill(t.sunken)
                 .hover_fill(t.hover)
                 .border(1.0, t.border)
@@ -410,7 +410,7 @@ fn update_status(s: &State, t: &Theme) -> Option<El> {
             t.text,
         ),
         (Phase::Current, _) => (tr("routes:updateNone").to_owned(), t.muted),
-        (Phase::CheckFailed, _) => (tr("routes:updateError").to_owned(), t.danger),
+        (Phase::CheckFailed, _) => (tr("routes:updateError").to_owned(), t.danger_text),
         _ => return None,
     };
     Some(paragraph(text, 13.0, color).role("status"))
@@ -436,5 +436,5 @@ pub fn page(s: &State, t: &Theme) -> El {
         .w_full()
         .h_full()
         .child(subbar(tr("routes:aboutTitle"), "", t, vec![]))
-        .child(scroll_body("about", body))
+        .child(scroll_body("about", body, t))
 }

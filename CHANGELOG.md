@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Rillmux has a new, native interface** in place of the web page it used to be. It has the same features, opens faster, and needs less memory. The update replaces the old version and keeps your settings and logins.
 - There is one installer now, `Rillmux_…_x64-setup.exe`; the `.msi` is gone. If you installed Rillmux from the `.msi`, remove the old version in **Windows Settings → Apps** after updating.
 - Settings that never did anything are gone: the two stream retry fields, and the chat choices Default browser, Chrome, and Custom. If you had picked one of those, chat now opens inside Rillmux.
+- **New logo**: three streams that flow into one play arrow. It stays readable in the taskbar and on light and dark backgrounds.
+- **New look** in dark and light: a violet of its own, softer corners, bolder page titles, and buttons that stand out from the cards they sit on.
+- Stream cards show the viewers and the time live on the picture, so the category below has room for its full name.
+- **Stop** is red now and no longer looks like the main button of a page.
 
 ### Fixed
 
@@ -29,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The raid countdown appears as soon as the streamer starts the raid. Rillmux used to miss it and only noticed the raid once it had left.
 - Polls and predictions update live, as Twitch sends them.
 - Voting in a Channel Points poll uses the request Twitch accepts today. Twitch had turned down every vote.
+- **Watching** shows the channel of every stream in a small window too.
+- The three-dot menu on a stream is easier to hit.
 
 ## [0.5.31] - 2026-12-20
 

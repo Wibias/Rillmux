@@ -168,6 +168,9 @@ pub struct State {
     pub followed_search: TextEdit,
     pub followed_page: usize,
     pub pins_collapsed: bool,
+    /// Stream whose row shows its details, and the follower counts seen there.
+    pub open_row: Option<String>,
+    pub followers: HashMap<String, u64>,
     /// The open anchored panel, by the key of its button.
     pub open_panel: Option<&'static str>,
     pub search: TextEdit,
@@ -348,6 +351,32 @@ impl State {
         self.saver.finish();
     }
 
+    /// Other matches start on their first page. Rune asks for a field's text on
+    /// every key, so only a real change may do this.
+    pub fn search_changed(&mut self, field: &str) {
+        if field == crate::ui::FOLLOWED_SEARCH {
+            self.followed_page = 1;
+        }
+    }
+
+    pub fn toggle_row(&mut self, stream: &Stream) {
+        let open = self.open_row.as_ref() != Some(&stream.id);
+        self.open_row = open.then(|| stream.id.clone());
+        let id = stream.user_id.clone();
+        if !open || self.followers.contains_key(&id) {
+            return;
+        }
+        let Some(app) = self.app.clone() else { return };
+        host::spawn(async move {
+            // Without an answer the line is left out; opening the row asks again.
+            if let Ok(count) = twitch::followers(&id).await {
+                app.ui().update(move |state, _| {
+                    state.followers.insert(id, count);
+                });
+            }
+        });
+    }
+
     /// Say "Code copied" for a moment.
     pub fn show_code_copied(&mut self) {
         self.code_copied = true;
@@ -389,6 +418,7 @@ impl State {
             self.channel_quality = TextEdit::new(quality.unwrap_or_default());
         }
         self.open_panel = None;
+        self.open_row = None;
         self.near_end = false;
         std::mem::replace(&mut self.route, route)
     }

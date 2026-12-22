@@ -7,9 +7,9 @@ use crate::{format, languages};
 pub const COLUMN_GAP: f32 = 16.0;
 pub const ROW_GAP: f32 = 18.4;
 pub const MIN_CARD: f32 = 200.0;
-/// Name, title, and viewers under the preview. A row without room for all
+/// Name, title, and category under the preview. A row without room for all
 /// three is left out rather than cut.
-pub const CARD_BODY: f32 = 84.0;
+pub const CARD_BODY: f32 = 74.0;
 pub const LIST_HEAD: f32 = 40.0;
 pub const LIST_ROW: f32 = 56.0;
 

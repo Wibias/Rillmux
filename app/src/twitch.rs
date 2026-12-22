@@ -235,6 +235,15 @@ pub async fn team(name: String) -> Result<Page<Team>, String> {
     get("teams", vec![pair("name", name)]).await
 }
 
+pub async fn followers(broadcaster_id: &str) -> Result<u64, String> {
+    let query = vec![pair("broadcaster_id", broadcaster_id), pair("first", "1")];
+    let reply = crate::helix::fetch("channels/followers", &query)
+        .await
+        .map_err(|error| error.to_string())?;
+    let total = reply["total"].as_u64();
+    total.ok_or_else(|| "unexpected channels/followers reply".into())
+}
+
 /// Up to 100 profiles.
 pub async fn users(logins: &[String]) -> Result<Vec<User>, String> {
     let query = logins.iter().map(|login| pair("login", login)).collect();

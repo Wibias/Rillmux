@@ -14,21 +14,28 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
     let id = &session.id;
     let mut title = row().gap(5.0).items_baseline().min_w(0.0);
     if let Some((index, _)) = place {
-        title = title.child(line(format!("#{}", index + 1), 13.0, REGULAR, t.muted));
+        title = title.child(line(format!("#{}", index + 1), 13.0, REGULAR, t.muted).shrink());
     }
     title = title.child(line(session.channel.as_str(), 14.0, SEMIBOLD, t.text));
-    if let Some(game) = session.game.as_deref().filter(|game| !game.is_empty()) {
-        title = title.child(line(format!("• {game}"), 13.0, REGULAR, t.muted));
-    }
     let color = match session.phase.as_str() {
         "ready" => t.success,
-        "error" => t.danger,
+        "error" => t.danger_text,
         _ => t.muted,
     };
-    let status =
-        line(watching::status_text(session), 12.0, REGULAR, color).help(session.status.clone());
+    // The game goes below, which leaves the first line to the channel.
+    let game = session.game.as_deref().filter(|game| !game.is_empty());
+    let status = row()
+        .min_w(0.0)
+        .gap(5.0)
+        .child(
+            line(watching::status_text(session), 12.0, REGULAR, color).help(session.status.clone()),
+        )
+        .children(game.map(|game| {
+            // The status is what the row is for; the game gives way first.
+            line(format!("• {game}"), 12.0, REGULAR, t.muted).shrink_by(1000.0)
+        }));
 
-    let mut actions = row().gap(8.0).center_y();
+    let mut actions = row().gap(6.0).center_y();
     if let Some((index, count)) = place {
         for (glyph, label, forward, enabled) in [
             ("↑", "Move up", false, index > 0),
@@ -38,6 +45,7 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
             actions = actions.child(
                 button(format!("{label}-{id}"), glyph, Look::Secondary, t)
                     .label(label)
+                    .px(8.0)
                     .off(!enabled)
                     .on_press(move |s: &mut State| watching::move_slot(s, &channel, forward)),
             );
@@ -48,12 +56,18 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
         let channel = session.channel.to_lowercase();
         let label = tf("routes:chatTitle", &[("channel", &session.channel)]);
         actions = actions.child(
-            button(format!("chat-{id}"), &label, Look::Secondary, t).on_press(
-                move |s: &mut State| {
-                    s.watching.active_chat = Some(channel.clone());
-                    crate::chat_view::sync(s);
-                },
-            ),
+            // The row names the channel already, and needs the room.
+            button(
+                format!("chat-{id}"),
+                tr("multistream:chatPick"),
+                Look::Secondary,
+                t,
+            )
+            .label(label)
+            .on_press(move |s: &mut State| {
+                s.watching.active_chat = Some(channel.clone());
+                crate::chat_view::sync(s);
+            }),
         );
     }
     let mute = if session.muted { "Unmute" } else { "Mute" };
@@ -64,7 +78,7 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
                 .on_press(move |s: &mut State| watching::toggle_mute(s, mute_id.clone())),
         )
         .child(
-            button(format!("stop-{id}"), tr("common:stop"), Look::Primary, t)
+            button(format!("stop-{id}"), tr("common:stop"), Look::Stop, t)
                 .on_press(move |s: &mut State| watching::stop(s, stop_id.clone())),
         );
     row()
@@ -72,19 +86,31 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
         .w_full()
         .px(12.0)
         .py(11.2)
-        .gap(12.0)
+        // Beside the chat in a small window, the buttons go below the text.
+        .flex_wrap()
+        .justify_end()
+        .gaps(8.0, 12.0)
         .center_y()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
-        .child(icon(&icons::GRIP, 16.0).color(t.faint))
         .child(
-            col()
+            row()
+                .key(format!("about-{id}"))
                 .grow(1.0)
-                .min_w(0.0)
-                .gap(3.0)
-                .child(title)
-                .child(status),
+                .flex_basis(0.0)
+                .min_w(228.0)
+                .gap(12.0)
+                .center_y()
+                .child(icon(&icons::GRIP, 16.0).color(t.faint))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(3.0)
+                        .child(title)
+                        .child(status),
+                ),
         )
         .child(actions)
 }
@@ -131,7 +157,7 @@ fn chat(s: &State, t: &Theme) -> Option<El> {
             .children(s.chat_error.as_deref().map(|error| {
                 el().w_full()
                     .padding(12.0)
-                    .child(paragraph(error, 12.5, t.danger))
+                    .child(paragraph(error, 12.5, t.danger_text))
             }))
             .child(page),
     )
@@ -141,8 +167,7 @@ pub fn page(s: &State, t: &Theme) -> El {
     let mode = s.settings.streaming.stream_open_mode;
     let sessions = s.watching.ordered(mode);
     let stop_all = (!sessions.is_empty()).then(|| {
-        button("stop-all", tr("routes:watchingStopAll"), Look::Secondary, t)
-            .on_press(watching::stop_all)
+        button("stop-all", tr("routes:watchingStopAll"), Look::Stop, t).on_press(watching::stop_all)
     });
     let bar = subbar(
         tr("routes:watchingTitle"),
@@ -171,13 +196,11 @@ pub fn page(s: &State, t: &Theme) -> El {
             .w_full()
             .grow(1.0)
             .min_h(0.0)
-            .child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .h_full()
-                    .child(scroll_body("watching", body.children(rows))),
-            )
+            .child(col().grow(1.0).min_w(0.0).h_full().child(scroll_body(
+                "watching",
+                body.children(rows),
+                t,
+            )))
             .children(chat(s, t)),
     )
 }

@@ -1,8 +1,10 @@
 //! Buttons, fields, and panels used on more than one page.
 
 use rune::{
-    col, el, icon, row, spacer, text, text_input, Color, Cursor, El, Icon, TextEdit, TextStyle, Tx,
+    col, el, icon, row, spacer, text, text_input, Color, Cursor, El, Icon, Key, KeyEvent, TextEdit,
+    TextStyle, Tx,
 };
+use rune_kit::{ScrollBar, ScrollBarStyle};
 
 use crate::state::State;
 use crate::theme::Theme;
@@ -11,6 +13,11 @@ pub const REGULAR: u16 = 400;
 pub const MEDIUM: u16 = 500;
 pub const SEMIBOLD: u16 = 600;
 pub const BOLD: u16 = 700;
+
+/// Corners of controls, rows, and pictures.
+pub const RADIUS: f32 = 8.0;
+/// Corners of boxes that hold those.
+pub const CARD: f32 = 10.0;
 
 pub const NAV_WIDTH: f32 = 232.0;
 pub const PAGE_X: f32 = 18.4;
@@ -30,6 +37,26 @@ impl Off for El {
             self
         }
     }
+}
+
+/// Rune draws no scroll bar by itself, so nothing would show that there is more.
+pub fn with_scroll_bar(viewport: El, t: &Theme) -> El {
+    viewport.scroll_bar_styled(scroll_bar_style(t).inside())
+}
+
+/// The same for a viewport whose content reaches its edge: the bar goes into the
+/// margin beside it.
+pub fn with_scroll_bar_beside(viewport: El, t: &Theme) -> El {
+    viewport.scroll_bar_styled(scroll_bar_style(t))
+}
+
+/// The same for a row that scrolls sideways.
+pub fn with_scroll_bar_x(viewport: El, t: &Theme) -> El {
+    viewport.scroll_bar_styled(scroll_bar_style(t).horizontal())
+}
+
+fn scroll_bar_style(t: &Theme) -> ScrollBarStyle {
+    ScrollBarStyle::native(t.faint.alpha(0.7), t.faint).always_visible()
 }
 
 pub fn style(size: f32, weight: u16) -> TextStyle {
@@ -58,6 +85,8 @@ pub fn paragraph(content: impl Into<String>, size: f32, color: Color) -> El {
 pub enum Look {
     Primary,
     Secondary,
+    /// Ends something that runs.
+    Stop,
 }
 
 /// Focusable box that behaves as a button. Callers add `.on_press(…)`.
@@ -72,7 +101,7 @@ fn button_box(key: impl Into<String>, label: impl Into<String>, t: &Theme) -> El
         .focus_ring(2.0, 1.0, t.accent_light)
         .center()
         .shrink()
-        .radius(4.0)
+        .radius(RADIUS)
 }
 
 pub fn button(key: impl Into<String>, label: &str, look: Look, t: &Theme) -> El {
@@ -80,10 +109,16 @@ pub fn button(key: impl Into<String>, label: &str, look: Look, t: &Theme) -> El 
     let (base, color) = match look {
         Look::Primary => (base.fill(t.accent).hover_fill(t.accent_hover), Color::WHITE),
         Look::Secondary => (
-            base.fill(t.elevated)
-                .hover_fill(t.hover)
+            base.fill(t.control)
+                .hover_fill(t.control_hover)
                 .border(1.0, t.border),
             t.text,
+        ),
+        Look::Stop => (
+            base.fill(t.control.mix(t.danger, 0.05))
+                .hover_fill(t.control.mix(t.danger, 0.16))
+                .border(1.0, t.border.mix(t.danger, 0.16)),
+            t.danger_text,
         ),
     };
     base.child(line(label, 13.0, SEMIBOLD, color).a11y_hidden())
@@ -101,12 +136,16 @@ pub fn icon_button(
     let (fill, border, color) = if active {
         (t.accent_soft, t.accent_line, t.accent_light)
     } else {
-        (t.elevated, t.border, t.muted)
+        (t.control, t.border, t.muted)
     };
     button_box(key, label, t)
         .size(size, size)
         .fill(fill)
-        .hover_fill(if active { t.accent_soft } else { t.hover })
+        .hover_fill(if active {
+            t.accent_soft
+        } else {
+            t.control_hover
+        })
         .border(1.0, border)
         .help(label.to_owned())
         .child(icon(glyph, 18.0).color(color))
@@ -115,6 +154,8 @@ pub fn icon_button(
 // Each part of the field differs between its callers.
 #[allow(clippy::too_many_arguments)]
 /// Text field with an optional icon and a trailing hint such as `Ctrl K`.
+///
+/// Escape empties a search field, which is one with an icon.
 pub fn field(
     key: &'static str,
     edit: &TextEdit,
@@ -125,12 +166,13 @@ pub fn field(
     access: fn(&mut State) -> &mut TextEdit,
     submit: fn(&mut State, &mut Tx),
 ) -> El {
+    let clears = glyph.is_some() && !edit.text.is_empty();
     let mut frame = row()
         .h(37.6)
         .px(12.0)
         .gap(8.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .fill(t.elevated)
         .border(1.0, t.border)
         .hover_border(t.border_strong);
@@ -147,12 +189,25 @@ pub fn field(
             .min_w(0.0)
             .no_focus_ring()
             .on_edit(access)
-            .on_submit(submit),
+            .on_submit(submit)
+            .on_input_change(move |s: &mut State, _: &mut Tx| s.search_changed(key))
+            .on_key_preview(move |s: &mut State, event: &KeyEvent, _: &mut Tx| {
+                let clears = clears && event.key == Key::Escape;
+                if clears {
+                    access(s).clear();
+                    s.search_changed(key);
+                }
+                clears
+            }),
     );
     if let Some(hint) = hint.filter(|_| edit.text.is_empty()) {
         frame = frame.child(line(hint, 10.9, MEDIUM, t.faint));
     }
     frame
+}
+
+pub fn page_title(title: &str, t: &Theme) -> El {
+    line(title, 21.0, BOLD, t.text).role("heading")
 }
 
 /// 60px strip at the top of a page: title, what it is, and its actions.
@@ -162,7 +217,7 @@ pub fn subbar(title: &str, lede: &str, t: &Theme, actions: Vec<El>) -> El {
         .min_w(0.0)
         .gap(12.0)
         .items_baseline()
-        .child(line(title, 26.4, 300, t.text).role("heading"))
+        .child(page_title(title, t))
         .child(line(lede, 13.1, REGULAR, t.muted).shrink());
     head(title, t).children(actions)
 }
@@ -181,8 +236,8 @@ pub fn head(title: El, t: &Theme) -> El {
 }
 
 /// Scrolling page body for content that is not a virtual list.
-pub fn scroll_body(key: &'static str, content: El) -> El {
-    col()
+pub fn scroll_body(key: &'static str, content: El, t: &Theme) -> El {
+    let viewport = col()
         .key(key)
         .w_full()
         .grow(1.0)
@@ -198,7 +253,8 @@ pub fn scroll_body(key: &'static str, content: El) -> El {
                 .pt(15.2)
                 .pb(21.6)
                 .child(content.w_full()),
-        )
+        );
+    with_scroll_bar(viewport, t)
 }
 
 pub fn empty(title: &str, body: &str, t: &Theme, action: Option<El>) -> El {
@@ -207,7 +263,7 @@ pub fn empty(title: &str, body: &str, t: &Theme, action: Option<El>) -> El {
         .padding(24.0)
         .gap(8.0)
         .items_start()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
         .child(line(title, 15.0, SEMIBOLD, t.text))
@@ -216,6 +272,10 @@ pub fn empty(title: &str, body: &str, t: &Theme, action: Option<El>) -> El {
 }
 
 pub fn error_panel(message: &str, detail: Option<&str>, t: &Theme) -> El {
+    let detail = detail.map(|detail| match detail {
+        crate::http::NETWORK_UNAVAILABLE => crate::i18n::t("common:networkUnavailable"),
+        other => other,
+    });
     row()
         .key("page-error")
         .role("alert")
@@ -224,9 +284,9 @@ pub fn error_panel(message: &str, detail: Option<&str>, t: &Theme) -> El {
         .py(9.6)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
-        .fill(t.elevated.mix(t.danger, 0.09))
-        .border(1.0, t.border.mix(t.danger, 0.45))
+        .radius(RADIUS)
+        .fill(t.danger_soft)
+        .border(1.0, t.danger_line)
         .child(
             col()
                 .grow(1.0)
@@ -249,14 +309,17 @@ pub fn avatar(s: &State, login: &str, name: &str, size: f32, t: &Theme) -> El {
         .size(size, size)
         .radius(size / 2.0)
         .center()
-        .fill(t.hover);
+        .fill(t.border);
     match image {
         Some(image) => base.pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
-        None => {
-            let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
-            base.child(line(initial, size * 0.42, BOLD, t.muted))
-        }
+        None => base.child(initial(name, size, t)),
     }
+}
+
+/// First letter of a name, until its picture of `size` points is there.
+pub fn initial(name: &str, size: f32, t: &Theme) -> El {
+    let letter: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
+    line(letter, size * 0.42, BOLD, t.muted)
 }
 
 /// Anchored panel under the button `anchor`, closed by a click outside or Escape.
@@ -265,7 +328,7 @@ pub fn popover(anchor: &'static str, width: f32, t: &Theme, content: El) -> El {
         .key(format!("{anchor}-panel"))
         .w(width)
         .padding(12.0)
-        .radius(6.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border_strong)
         .anchored_fit(anchor, rune::Side::Bottom, rune::Align::End, 6.0)
@@ -284,7 +347,7 @@ pub fn check_row(key: impl Into<String>, label: &str, on: bool, t: &Theme) -> El
         .px(3.0)
         .center_y()
         .radius(10.0)
-        .fill(if on { t.accent } else { t.border_strong })
+        .fill(if on { t.accent } else { t.faint })
         .children(on.then(spacer))
         .child(knob);
     row()
@@ -300,7 +363,7 @@ pub fn check_row(key: impl Into<String>, label: &str, on: bool, t: &Theme) -> El
         .min_h(32.0)
         .gap(12.0)
         .center_y()
-        .radius(4.0)
+        .radius(RADIUS)
         .child(line(label, 13.0, MEDIUM, t.text).grow(1.0).a11y_hidden())
         .child(track)
 }

@@ -59,8 +59,8 @@ fn notes(source: &str, t: &Theme) -> El {
     col().w_full().gap(6.0).children(blocks)
 }
 
-fn scrolled(content: El) -> El {
-    col()
+fn scrolled(content: El, t: &Theme) -> El {
+    let viewport = col()
         .key("notes")
         .w_full()
         .shrink()
@@ -68,7 +68,8 @@ fn scrolled(content: El) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         })
-        .child(col().w_full().px(20.0).py(4.0).pb(14.0).child(content))
+        .child(col().w_full().px(20.0).py(4.0).pb(14.0).child(content));
+    with_scroll_bar(viewport, t)
 }
 
 fn footer(t: &Theme) -> El {
@@ -113,7 +114,7 @@ fn update(s: &State, t: &Theme) -> Option<El> {
             t.muted,
         )),
         Phase::Installing => Some((tr("common:updateInstalling").into(), Some(100), t.muted)),
-        Phase::Failed => Some((tr("common:updateFailed").into(), None, t.danger)),
+        Phase::Failed => Some((tr("common:updateFailed").into(), None, t.danger_text)),
         _ => None,
     };
     let progress = progress.map(|(label, percent, color)| {
@@ -152,7 +153,7 @@ fn update(s: &State, t: &Theme) -> Option<El> {
                     head(tr("common:updateDialogTitle"), t)
                         .child(paragraph(subtitle, 13.0, t.muted)),
                 )
-                .child(scrolled(body))
+                .child(scrolled(body, t))
                 .children(progress)
                 .child(
                     footer(t)
@@ -181,10 +182,10 @@ fn changelog(s: &State, t: &Theme) -> Option<El> {
             panel
                 .modal(true, updates::close_changelog)
                 .child(head(title, t))
-                .child(scrolled(notes(
-                    updates::recent(updates::CHANGELOG, count),
+                .child(scrolled(
+                    notes(updates::recent(updates::CHANGELOG, count), t),
                     t,
-                )))
+                ))
                 .child(
                     footer(t).child(spacer()).child(
                         button("changelog-close", tr("common:close"), Look::Primary, t)

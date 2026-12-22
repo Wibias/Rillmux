@@ -15,6 +15,7 @@
   "settings": "Settings",
   "about": "About",
   "login": "Log in with Twitch",
+  "networkUnavailable": "Check your internet connection and try again.",
   "authNetworkUnavailable": "Can't reach Twitch — retrying…",
   "logout": "Log out",
   "quit": "Quit",

@@ -4,7 +4,7 @@ Windows Twitch browser for [Streamlink](https://streamlink.github.io/). Log in, 
 
 The window title, installer, and executable are **Rillmux**.
 
-![Followed live channels, grid view](docs/screenshots/followed.png)
+![Top streams, grid view](docs/screenshots/top-streams.png)
 
 mpv on the left, [Chatterino7](https://github.com/SevenTV/chatterino7) on the right:
 

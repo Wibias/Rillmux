@@ -16,7 +16,7 @@ fn card(t: &Theme) -> El {
         .padding(14.0)
         .gap(10.0)
         .items_start()
-        .radius(4.0)
+        .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
 }
@@ -187,5 +187,5 @@ pub fn page(s: &State, login: &str, cx: &Cx<State>, t: &Theme) -> El {
             .child(section(tr("routes:channelTeams"), t))
             .child(row().w_full().flex_wrap().gaps(8.0, 8.0).children(teams));
     }
-    page.child(scroll_body("channel", body))
+    page.child(scroll_body("channel", body, t))
 }

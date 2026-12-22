@@ -2,6 +2,8 @@
 
 mod about;
 mod accounts;
+#[cfg(test)]
+mod behaviour_tests;
 mod browse;
 mod channel;
 mod components;
@@ -20,5 +22,6 @@ mod stream;
 mod updates;
 mod watching;
 
+pub use followed::SEARCH as FOLLOWED_SEARCH;
 pub use search::SEARCH as SEARCH_FIELD;
 pub use shell::view;

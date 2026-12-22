@@ -30,6 +30,24 @@ pub static ALL: &[Scene] = &[
         followed(s);
         s.settings.gui.followed_view = FollowedView::List;
     }),
+    ("followed-detail", |s| {
+        followed(s);
+        s.settings.gui.followed_view = FollowedView::List;
+        let first = &mut s.followed.items[0];
+        first.is_mature = true;
+        first.tags = Some(vec!["English".into(), "Cozy".into(), "NoSpoilers".into()]);
+        s.followers = [("u0".to_owned(), 1_234_567)].into();
+        s.open_row = Some("s0".into());
+    }),
+    ("watching-empty", |s| {
+        followed(s);
+        s.route = Route::Watching;
+    }),
+    ("followed-no-match", |s| {
+        followed(s);
+        s.settings.gui.hide_mature_followed = true;
+        s.followed_search = rune::TextEdit::new("nothing");
+    }),
     ("followed-pins", |s| {
         followed(s);
         s.settings.theme = ThemeMode::Light;
@@ -68,8 +86,11 @@ pub static ALL: &[Scene] = &[
     ("watching", |s| {
         followed(s);
         s.settings.streaming.stream_open_mode = OpenMode::Multistream;
-        s.watching.sessions = vec![session("streamer1", "ready"), session("streamer2", "ads")];
-        s.watching.slots = vec!["streamer2".into(), "streamer1".into()];
+        s.watching.sessions = vec![
+            session("streamer1", "ready"),
+            session("fourteen_chars", "ads"),
+        ];
+        s.watching.slots = vec!["fourteen_chars".into(), "streamer1".into()];
         s.route = Route::Watching;
     }),
     ("multistream", multistream),
@@ -339,7 +360,8 @@ fn channels(count: usize) -> Vec<Channel> {
 }
 
 pub fn followed(s: &mut State) {
-    s.settings.theme = ThemeMode::Dark;
+    // `--theme dark|light` picks.
+    s.settings.theme = ThemeMode::System;
     s.auth.loading = false;
     s.auth.session = Some(AuthSession {
         logged_in: true,

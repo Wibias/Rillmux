@@ -203,7 +203,7 @@ pub fn view(s: &State, t: &Theme) -> Option<El> {
                 .child(paragraph(tr("onboarding:lede"), 13.0, t.muted))
                 .child(line(tr(TITLES[index]), 15.0, SEMIBOLD, t.text).pt(10.0)),
         )
-        .child(
+        .child(with_scroll_bar(
             col()
                 .key("onboarding-step")
                 .w_full()
@@ -213,7 +213,8 @@ pub fn view(s: &State, t: &Theme) -> Option<El> {
                     stick_bottom: false,
                 })
                 .child(col().w_full().px(22.0).py(12.0).child(step(s, t))),
-        )
+            t,
+        ))
         .child(
             row()
                 .w_full()

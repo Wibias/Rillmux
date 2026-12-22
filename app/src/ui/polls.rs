@@ -13,10 +13,12 @@ use crate::theme::Theme;
 fn choice(id: &str, title: &str, detail: String, chosen: bool, off: bool, t: &Theme) -> El {
     let (fill, border) = if chosen {
         (t.accent_soft, t.accent_line)
+    } else if off {
+        (Color::TRANSPARENT, t.border)
     } else {
         (t.sunken, t.border)
     };
-    let row = row()
+    let choice = row()
         .key(format!("choice-{id}"))
         .role("button")
         .label(format!("{title}, {detail}"))
@@ -34,11 +36,11 @@ fn choice(id: &str, title: &str, detail: String, chosen: bool, off: bool, t: &Th
         .border(1.0, border)
         .child(line(title, 13.0, MEDIUM, t.text).grow(1.0))
         .child(line(detail, 12.0, REGULAR, t.muted).shrink());
-    if chosen {
-        // Marked, not faded.
-        row.disabled(true).cursor(Cursor::Default)
+    if chosen || off {
+        // Not faded: people still read the result.
+        choice.disabled(true).cursor(Cursor::Default)
     } else {
-        row.hover_fill(t.hover).off(off)
+        choice.hover_fill(t.hover)
     }
 }
 
@@ -217,7 +219,7 @@ pub fn window(s: &State, cx: &mut Cx<State>) -> El {
         .justify_end()
         .fill(Color::TRANSPARENT);
     root.children(card(s, &theme).map(|card| {
-        frame(&theme)
+        let viewport = frame(&theme)
             .key("poll")
             .role("dialog")
             .label(tr("common:pollVoteDismiss"))
@@ -226,22 +228,22 @@ pub fn window(s: &State, cx: &mut Cx<State>) -> El {
             .scroll(ScrollSpec {
                 stick_bottom: false,
             })
-            .child(card)
+            .child(card);
+        with_scroll_bar(viewport, &theme)
     }))
 }
 
 /// The card in the lower right of the main window.
 pub fn corner(s: &State, cx: &Cx<State>, t: &Theme) -> Option<El> {
     let card = card(s, t)?;
-    Some(
-        frame(t)
-            .key("poll-corner")
-            .pin(None, None, Some(16.0), Some(16.0))
-            .w(352.0)
-            .max_h(cx.window_size().1 * 0.6)
-            .scroll(ScrollSpec {
-                stick_bottom: false,
-            })
-            .child(card),
-    )
+    let viewport = frame(t)
+        .key("poll-corner")
+        .pin(None, None, Some(16.0), Some(16.0))
+        .w(352.0)
+        .max_h(cx.window_size().1 * 0.6)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(card);
+    Some(with_scroll_bar(viewport, t))
 }

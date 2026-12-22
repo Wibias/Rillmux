@@ -307,9 +307,41 @@ pub fn list_row(s: &State, stream: &Stream, scope: &str, t: &Theme) -> El {
         )
         .child(more_button(stream, scope, t));
     let menu_stream = stream.clone();
-    list_cells([
+    let open = s.open_row.as_deref() == Some(stream.id.as_str());
+    let toggle = {
+        let (stream, key) = (stream.clone(), detail_key(scope, stream));
+        move |s: &mut State, tx: &mut Tx| {
+            s.toggle_row(&stream);
+            if s.open_row.is_some() {
+                tx.scroll_into_view(key.clone());
+            }
+        }
+    };
+    let (label, chevron) = if open {
+        ("routes:streamHideDetail", &icons::CHEVRON_UP)
+    } else {
+        ("routes:streamShowDetail", &icons::CHEVRON_DOWN)
+    };
+    // The whole row takes the click; the title is its stop for the keyboard.
+    let title = row()
+        .key(format!("{scope}-title-{}", stream.id))
+        .role("button")
+        .label(tf(label, &[("channel", name(stream))]))
+        .description(stream.title.as_str())
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .focus_ring(2.0, 1.0, t.accent_light)
+        .h(32.0)
+        .center_y()
+        .radius(RADIUS)
+        .gap(6.0)
+        .child(line(stream.title.as_str(), 12.8, REGULAR, t.text).grow(1.0))
+        .child(icon(chevron, 13.0).color(t.faint).shrink())
+        .on_press(toggle.clone());
+    let cells = list_cells([
         streamer,
-        line(stream.title.as_str(), 12.8, REGULAR, t.text),
+        title,
         line(stream.game_name.as_str(), 12.8, REGULAR, t.muted),
         line(format::viewers(stream.viewer_count), 12.8, REGULAR, t.text),
         line(
@@ -324,10 +356,108 @@ pub fn list_row(s: &State, stream: &Stream, scope: &str, t: &Theme) -> El {
     .h(LIST_ROW)
     .hover_group()
     .hover_fill(t.hover)
-    .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+    .cursor(Cursor::Pointer)
+    .on_press(toggle)
     .on_secondary_press(move |s: &mut State, press, tx| {
         open_menu(s, &menu_stream, MenuAt::Pointer(press), tx);
-    })
+    });
+    let cells = if open { cells.fill(t.sunken) } else { cells };
+    col()
+        .w_full()
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(cells)
+        .children(open.then(|| detail(s, stream, scope, t)))
+}
+
+fn detail_key(scope: &str, stream: &Stream) -> String {
+    format!("{scope}-detail-{}", stream.id)
+}
+
+/// Language, Twitch tags, and the age limit: at most six, none twice.
+fn tags(stream: &Stream) -> Vec<String> {
+    let language = crate::languages::label(&stream.language);
+    let mature = stream.is_mature.then_some("18+");
+    let mut found: Vec<String> = Vec::new();
+    let all = std::iter::once(&*language)
+        .chain(stream.tags.iter().flatten().map(String::as_str))
+        .chain(mature);
+    for tag in all.map(str::trim).filter(|tag| !tag.is_empty()) {
+        if !found.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
+            found.push(tag.to_owned());
+        }
+    }
+    found.truncate(6);
+    found
+}
+
+/// What a row has no room for: the full title, tags, and the channel's bio.
+fn detail(s: &State, stream: &Stream, scope: &str, t: &Theme) -> El {
+    let key = detail_key(scope, stream);
+    let scope = format!("{scope}-open");
+    let url = format::channel_url(&stream.login());
+    let (copied, watched) = (url.clone(), stream.clone());
+    let action = |name: &str, label: &str, look| {
+        button(format!("{scope}-{name}-{}", stream.id), tr(label), look, t).w_full()
+    };
+    let actions = col()
+        .w(150.0)
+        .gap(6.4)
+        .child(
+            action("play", "common:watch", Look::Primary)
+                .on_press(move |s: &mut State| watching::watch(s, watched.clone())),
+        )
+        .child(
+            action("twitch", "routes:streamOpenTwitch", Look::Secondary).on_press(
+                move |_: &mut State, tx: &mut Tx| {
+                    let _ = tx.open_url(&url);
+                },
+            ),
+        )
+        .child(
+            action("copy", "routes:streamCopyUrl", Look::Secondary)
+                .on_press(move |_: &mut State, tx: &mut Tx| tx.copy(copied.clone())),
+        );
+    let chips = tags(stream).into_iter().map(|tag| {
+        row()
+            .h(20.0)
+            .px(7.0)
+            .center()
+            .radius(10.0)
+            .fill(t.elevated)
+            .border(1.0, t.border)
+            .child(line(tag, 11.5, REGULAR, t.muted))
+    });
+    let bio = s.users.get(&stream.login()).map(|user| &user.description);
+    let bio = bio.filter(|bio| !bio.is_empty());
+    let followers = s.followers.get(&stream.user_id).map(|count| {
+        let count = format::viewers(*count);
+        line(
+            tf("routes:streamFollowers", &[("count", &count)]),
+            12.5,
+            SEMIBOLD,
+            t.text,
+        )
+    });
+    row()
+        .key(key)
+        .w_full()
+        .padding(12.0)
+        .gap(16.0)
+        .items_start()
+        .fill(t.sunken)
+        .child(preview(s, stream, &scope, 216.0, 36.0, t))
+        .child(
+            col()
+                .grow(1.0)
+                .w(0.0)
+                .min_w(0.0)
+                .gap(8.0)
+                .child(two_lines(&stream.title, 13.6, SEMIBOLD, t.text))
+                .child(row().w_full().flex_wrap().gaps(5.0, 5.0).children(chips))
+                .children(bio.map(|bio| paragraph(bio.as_str(), 12.5, t.muted).max_lines(3)))
+                .children(followers),
+        )
+        .child(actions)
 }
 
 /// Rows of cards. `width` is what they may fill.

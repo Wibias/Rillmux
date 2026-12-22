@@ -265,13 +265,10 @@ fn live_card(s: &State, live: &Stream, full: bool, t: &Theme) -> El {
         thumb = thumb.pixels_fit(image.pixels(), SurfaceFit::Fill);
     }
     let viewers = format!("{} viewers", format::viewers(live.viewer_count));
-    col()
-        .key(format!("live-{}", live.id))
-        .w(LIVE_CARD)
-        .padding(1.0)
-        .clip_rounded(CARD)
+    let content = col()
+        .w_full()
+        .clip_rounded(CARD - 1.0)
         .fill(t.elevated)
-        .border(1.0, t.border)
         .child(el().child(thumb).child(stream::live_badge(t)))
         .child(
             col()
@@ -288,7 +285,15 @@ fn live_card(s: &State, live: &Stream, full: bool, t: &Theme) -> El {
                 )
                 .child(line(live.game_name.as_str(), 12.5, REGULAR, t.muted))
                 .child(line(viewers, 12.0, REGULAR, t.faint)),
-        )
+        );
+    // The edge as a box of its own: a border would vanish behind the picture's corners.
+    col()
+        .key(format!("live-{}", live.id))
+        .w(LIVE_CARD)
+        .padding(1.0)
+        .radius(CARD)
+        .fill(t.border)
+        .child(content)
 }
 
 fn result_row(s: &State, channel: &Channel, full: bool, t: &Theme) -> El {
@@ -362,16 +367,15 @@ fn follows_live(s: &State, full: bool, t: &Theme) -> El {
             .then(|| paragraph(tr(note), 13.0, t.muted));
         return body.children(failed).children(note);
     }
-    body.children(failed).child(
-        row()
-            .key("ms-live")
-            .w_full()
-            .pb(10.0)
-            .gap(12.0)
-            .items_start()
-            .scroll_x()
-            .children(feed.items.iter().map(|live| live_card(s, live, full, t))),
-    )
+    let live = row()
+        .key("ms-live")
+        .w_full()
+        .pb(14.0)
+        .gap(12.0)
+        .items_start()
+        .scroll_x()
+        .children(feed.items.iter().map(|live| live_card(s, live, full, t)));
+    body.children(failed).child(with_scroll_bar_x(live, t))
 }
 
 fn results(s: &State, full: bool, t: &Theme) -> El {
@@ -409,8 +413,7 @@ fn results(s: &State, full: bool, t: &Theme) -> El {
 pub fn page(s: &State, _: &Cx<State>, t: &Theme) -> El {
     let multi = s.multistream();
     let stop_all = (multi && !s.watching.sessions.is_empty()).then(|| {
-        button("stop-all", tr("multistream:stopAll"), Look::Secondary, t)
-            .on_press(watching::stop_all)
+        button("stop-all", tr("multistream:stopAll"), Look::Stop, t).on_press(watching::stop_all)
     });
     let bar = subbar(
         tr("multistream:title"),
@@ -432,7 +435,7 @@ pub fn page(s: &State, _: &Cx<State>, t: &Theme) -> El {
             t,
             Some(open),
         );
-        return page.child(scroll_body("multistream", note));
+        return page.child(scroll_body("multistream", note, t));
     }
     let layout = s.settings.streaming.multistream_layout;
     let (used, capacity) = (s.watching.slots.len(), layout.capacity());
@@ -498,7 +501,7 @@ pub fn page(s: &State, _: &Cx<State>, t: &Theme) -> El {
         .child(slots(s, t))
         .child(add)
         .child(footnote);
-    page.child(scroll_body("multistream", body))
+    page.child(scroll_body("multistream", body, t))
 }
 
 #[cfg(test)]

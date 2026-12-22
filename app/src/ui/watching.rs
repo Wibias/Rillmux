@@ -86,19 +86,31 @@ fn session_row(s: &State, session: &StreamSession, place: Option<(usize, usize)>
         .w_full()
         .px(12.0)
         .py(11.2)
-        .gap(12.0)
+        // Beside the chat in a small window, the buttons go below the text.
+        .flex_wrap()
+        .justify_end()
+        .gaps(8.0, 12.0)
         .center_y()
         .radius(CARD)
         .fill(t.elevated)
         .border(1.0, t.border)
-        .child(icon(&icons::GRIP, 16.0).color(t.faint))
         .child(
-            col()
+            row()
+                .key(format!("about-{id}"))
                 .grow(1.0)
-                .min_w(0.0)
-                .gap(3.0)
-                .child(title)
-                .child(status),
+                .flex_basis(0.0)
+                .min_w(228.0)
+                .gap(12.0)
+                .center_y()
+                .child(icon(&icons::GRIP, 16.0).color(t.faint))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(3.0)
+                        .child(title)
+                        .child(status),
+                ),
         )
         .child(actions)
 }
@@ -155,8 +167,7 @@ pub fn page(s: &State, t: &Theme) -> El {
     let mode = s.settings.streaming.stream_open_mode;
     let sessions = s.watching.ordered(mode);
     let stop_all = (!sessions.is_empty()).then(|| {
-        button("stop-all", tr("routes:watchingStopAll"), Look::Secondary, t)
-            .on_press(watching::stop_all)
+        button("stop-all", tr("routes:watchingStopAll"), Look::Stop, t).on_press(watching::stop_all)
     });
     let bar = subbar(
         tr("routes:watchingTitle"),
@@ -185,13 +196,11 @@ pub fn page(s: &State, t: &Theme) -> El {
             .w_full()
             .grow(1.0)
             .min_h(0.0)
-            .child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .h_full()
-                    .child(scroll_body("watching", body.children(rows))),
-            )
+            .child(col().grow(1.0).min_w(0.0).h_full().child(scroll_body(
+                "watching",
+                body.children(rows),
+                t,
+            )))
             .children(chat(s, t)),
     )
 }

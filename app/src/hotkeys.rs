@@ -2,8 +2,9 @@
 
 use rune::{Key, KeyEvent, Tx};
 
+use crate::settings::Hotkeys;
 use crate::state::{Route, State};
-use crate::ui::SEARCH_FIELD;
+use crate::ui::{FOLLOWED_SEARCH, SEARCH_FIELD};
 use crate::watching;
 
 /// The shortcut a key press spells, or `None` for a modifier on its own.
@@ -74,6 +75,22 @@ fn is_function_key(lower: &str) -> bool {
     (1..=2).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
 }
 
+const LOCAL_SEARCH: &str = "Ctrl+F";
+
+/// Searches the Followed page, unless the user gave the key another job.
+pub fn local_search(keys: &Hotkeys) -> Option<&'static str> {
+    let taken = [
+        &keys.refresh,
+        &keys.focus_search,
+        &keys.stop_all,
+        &keys.open_settings,
+        &keys.quit,
+        &keys.cycle_dock_monitor,
+    ];
+    let free = taken.iter().all(|key| normalize(key) != LOCAL_SEARCH);
+    free.then_some(LOCAL_SEARCH)
+}
+
 /// The window's shortcuts. Returns whether the key was one.
 pub fn on_key(state: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     let Some(pressed) = combo(event) else {
@@ -85,6 +102,13 @@ pub fn on_key(state: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     if is(&keys.focus_search) {
         state.go(Route::Search);
         tx.focus(SEARCH_FIELD, false);
+        return true;
+    }
+    let local = local_search(keys).is_some_and(|key| key == pressed);
+    if local && state.route == Route::Followed && state.auth.logged_in() {
+        let search = &mut state.followed_search;
+        (search.anchor, search.focus) = (0, search.text.len());
+        tx.focus(FOLLOWED_SEARCH, false);
         return true;
     }
     if tx.text_focused() {

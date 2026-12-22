@@ -56,7 +56,7 @@ fn page_notice<T: Item>(feed: &Feed<T>, error: &str, t: &Theme) -> Option<El> {
 pub fn login_required(message: &str, t: &Theme) -> El {
     let login = button("page-login", tr("common:login"), Look::Primary, t)
         .on_press(crate::auth_flow::login);
-    scroll_body("login-required", empty(message, "", t, Some(login)))
+    scroll_body("login-required", empty(message, "", t, Some(login)), t)
 }
 
 /// Endless virtual list of card rows with its footer.
@@ -85,7 +85,7 @@ fn endless<T: Item>(
     };
     let failed = feed.more_error.is_some();
     let ahead = (LOAD_AHEAD / row_height).ceil() as usize;
-    col()
+    let viewport = col()
         .key(key)
         .w_full()
         .grow(1.0)
@@ -123,7 +123,8 @@ fn endless<T: Item>(
                         }),
                 )
                 .children(footer),
-        )
+        );
+    with_scroll_bar(viewport, t)
 }
 
 fn stream_grid(
@@ -207,7 +208,7 @@ fn language_panel(s: &State, t: &Theme) -> Option<El> {
         LANGUAGES,
         240.0,
         t,
-        col().gap(8.0).child(head).child(list),
+        col().gap(8.0).child(head).child(with_scroll_bar(list, t)),
     ))
 }
 
@@ -231,7 +232,7 @@ pub fn streams(s: &State, cx: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El 
     };
     let error = tr("routes:streamsError");
     match placeholder(&s.streams, error, empty_text, width, t) {
-        Some(panel) => page.child(scroll_body("streams-placeholder", panel)),
+        Some(panel) => page.child(scroll_body("streams-placeholder", panel, t)),
         None => page
             .children(page_notice(&s.streams, error, t))
             .child(stream_grid("streams", &s.streams, |s| &s.streams, width, t)),
@@ -258,7 +259,7 @@ pub fn game_streams(s: &State, name: &str, cx: &Cx<State>, t: &Theme, layer: &mu
     };
     let error = tr("routes:streamsError");
     match placeholder(&s.game_streams, error, empty_text, width, t) {
-        Some(panel) => page.child(scroll_body("game-placeholder", panel)),
+        Some(panel) => page.child(scroll_body("game-placeholder", panel, t)),
         None => page
             .children(page_notice(&s.game_streams, error, t))
             .child(stream_grid(
@@ -339,7 +340,7 @@ pub fn games(s: &State, cx: &Cx<State>, t: &Theme) -> El {
     let width = content_width(cx);
     let error = tr("routes:gamesError");
     if let Some(panel) = placeholder(&s.games, error, tr("routes:gamesEmpty"), width, t) {
-        return page.child(scroll_body("games-placeholder", panel));
+        return page.child(scroll_body("games-placeholder", panel, t));
     }
     let (columns, card, height) = game_layout(width);
     let theme = *t;

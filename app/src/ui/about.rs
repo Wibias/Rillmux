@@ -436,5 +436,5 @@ pub fn page(s: &State, t: &Theme) -> El {
         .w_full()
         .h_full()
         .child(subbar(tr("routes:aboutTitle"), "", t, vec![]))
-        .child(scroll_body("about", body))
+        .child(scroll_body("about", body, t))
 }

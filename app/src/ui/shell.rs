@@ -72,6 +72,12 @@ fn nav_link(s: &State, route: Route, key: &'static str, glyph: &'static Icon, t:
         Route::Watching => s.watching.running().len(),
         _ => 0,
     };
+    // Twitch has more than what arrived.
+    let more = if route == Route::Followed && s.followed.partial {
+        "+"
+    } else {
+        ""
+    };
     let (weight, color, glyph_color) = if active {
         (SEMIBOLD, t.text, t.accent_light)
     } else {
@@ -87,7 +93,7 @@ fn nav_link(s: &State, route: Route, key: &'static str, glyph: &'static Icon, t:
             .radius(9.2)
             .fill(if active { t.accent } else { t.border })
             .child(line(
-                count.to_string(),
+                format!("{count}{more}"),
                 10.9,
                 BOLD,
                 if active { rune::Color::WHITE } else { t.muted },
@@ -174,6 +180,7 @@ fn account(s: &State, t: &Theme) -> El {
                             t.faint,
                         )),
                 )
+                .child(icon(&icons::CHEVRON_DOWN, 14.0).color(t.muted))
                 .on_press(|_: &mut State, tx: &mut Tx| {
                     let menu = PopupMenu::new().item(PopupItem::new("logout", tr("common:logout")));
                     tx.popup_menu(menu, "account", |s: &mut State, picked, _: &mut Tx| {
@@ -281,7 +288,7 @@ fn sidebar(s: &State, t: &Theme) -> El {
         .fill(t.nav_bg)
         .border_sides([0.0, 1.0, 0.0, 0.0], t.border)
         .child(brand(s, t))
-        .child(
+        .child(with_scroll_bar(
             col()
                 .key("nav-links")
                 .w_full()
@@ -291,7 +298,8 @@ fn sidebar(s: &State, t: &Theme) -> El {
                     stick_bottom: false,
                 })
                 .child(links),
-        )
+            t,
+        ))
         .child(account(s, t))
 }
 

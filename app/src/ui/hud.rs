@@ -154,6 +154,7 @@ fn reward(
             .center()
             .child(line("◆", 15.0, BOLD, t.accent_light)),
     };
+    let picture = picture.dim(if why.is_some() { 0.45 } else { 1.0 });
     let cost = format::thousands(reward.cost);
     let below = why.map_or_else(|| tf("common:pointsHudCost", &[("cost", &cost)]), reason);
     let (picked, id) = (
@@ -186,8 +187,14 @@ fn reward(
                 .child(line(below, 11.5, REGULAR, t.muted)),
         )
         .children(why.map(|_| line(cost, 12.0, MEDIUM, t.muted).shrink()))
-        .off(why.is_some() || (hud.busy && !picked))
+        .off(why.is_none() && hud.busy && !picked)
         .on_press(move |s: &mut State| hud::pick(s, &owner, &id));
+    // Its price stays readable: it is what people save for.
+    let head = if why.is_some() {
+        head.disabled(true).cursor(Cursor::Default)
+    } else {
+        head
+    };
     col()
         .w_full()
         .radius(RADIUS)
@@ -233,7 +240,7 @@ fn catalog(s: &State, login: &str, hud: &Hud, area: Area, t: &Theme) -> El {
                 .px(12.0)
                 .pb(6.0)
         }))
-        .child(
+        .child(with_scroll_bar(
             col()
                 .key("rewards")
                 .w_full()
@@ -243,7 +250,8 @@ fn catalog(s: &State, login: &str, hud: &Hud, area: Area, t: &Theme) -> El {
                     stick_bottom: false,
                 })
                 .child(list.children(rows)),
-        )
+            t,
+        ))
 }
 
 /// One window per player; its label says whose.

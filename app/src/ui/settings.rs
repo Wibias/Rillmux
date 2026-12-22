@@ -127,7 +127,7 @@ fn check(
         mark.fill(t.accent)
             .child(icon(&icons::CHECK, 13.0).color(rune::Color::WHITE))
     } else {
-        mark.fill(t.sunken).border(1.0, t.border_strong)
+        mark.fill(t.sunken).border(1.0, t.faint)
     };
     let entry = row()
         .key(key)
@@ -1291,7 +1291,7 @@ fn tab_button(tab: Tab, label: &str, active: bool, t: &Theme) -> El {
 
 pub fn page(s: &State, _: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
     let tab = s.form.tab;
-    let (key, rows) = match tab {
+    let (key, mut rows) = match tab {
         Tab::Interface => ("settings-interface", interface(s, t)),
         Tab::Streaming => ("settings-streaming", streaming_tab(s, t)),
         Tab::Player => ("settings-player", player_tab(s, t)),
@@ -1301,6 +1301,10 @@ pub fn page(s: &State, _: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
         Tab::Channels => ("settings-channels", channels_tab(s, t)),
         Tab::General => ("settings-general", general_tab(s, t)),
     };
+    // The card's own edge closes the last row.
+    if let Some(last) = rows.pop() {
+        rows.push(last.border_sides([0.0; 4], t.border));
+    }
     if tab == Tab::Player && s.open_panel == Some(HELP) {
         layer.extend(install_panel(s, t));
     }
@@ -1348,7 +1352,7 @@ pub fn page(s: &State, _: &Cx<State>, t: &Theme, layer: &mut Vec<El>) -> El {
                         .grow(1.0)
                         .min_w(0.0)
                         .h_full()
-                        .child(scroll_body(key, content)),
+                        .child(scroll_body(key, content, t)),
                 ),
         )
 }

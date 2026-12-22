@@ -138,6 +138,7 @@ pub struct HudOffset {
 pub struct Streaming {
     pub quality: String,
     pub low_latency: bool,
+    pub prepare_streams: bool,
     pub disable_ads: bool,
     pub channel_points: bool,
     pub channel_points_polls: bool,
@@ -257,6 +258,7 @@ fn defaults() -> Value {
         "chat": { "enabled": true, "provider": "embedded", "customPath": "", "customArgs": "" },
         "streaming": {
             "quality": "best", "lowLatency": false, "disableAds": false,
+            "prepareStreams": true,
             "channelPoints": false, "channelPointsPolls": false, "channelPointsHud": false,
             "channelPointsHudOffset": null,
             "streamOpenMode": "seamless", "seamlessSwitch": true,

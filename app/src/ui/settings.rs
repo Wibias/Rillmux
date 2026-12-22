@@ -355,6 +355,15 @@ fn streaming_tab(s: &State, t: &Theme) -> Vec<El> {
             |s| s.streaming.low_latency ^= true,
         ),
         check(
+            "prepare-streams",
+            tr("settings:prepareStreams"),
+            tr("settings:prepareStreamsHint"),
+            on.prepare_streams,
+            true,
+            t,
+            |s| s.streaming.prepare_streams ^= true,
+        ),
+        check(
             "disable-ads",
             tr("settings:disableAds"),
             tr("settings:disableAdsHint"),

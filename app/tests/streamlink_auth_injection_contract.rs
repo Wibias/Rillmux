@@ -29,7 +29,7 @@ fn website_token_is_passed_via_ephemeral_config_not_process_command_line() {
 
     // Without its login file Streamlink does not start, and the player closes.
     let failure = streaming
-        .split_once("|| lookup.launch(output)")
+        .split_once("|| lookup.launch(state, output)")
         .and_then(|(_, after)| after.split_once("return Err(error);"))
         .expect("streamlink launch error handling")
         .0;

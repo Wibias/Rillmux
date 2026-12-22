@@ -221,7 +221,7 @@ pub fn start_stream(
                     no_close,
                 });
             } else if let Some(prepared) = prepared.take() {
-                prepared.discard();
+                prepared.streamlink.stop();
             }
         }
     }
@@ -280,7 +280,10 @@ pub fn start_stream(
         "streamlink.use",
         &detail,
     );
-    let launched = prepared.map_or_else(|| lookup.launch(output), |known| Ok(known.streamlink));
+    let launched = prepared.map_or_else(
+        || lookup.launch(state, output),
+        |known| Ok(known.streamlink),
+    );
     let Streamlink {
         mut child,
         job,

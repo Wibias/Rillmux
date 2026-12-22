@@ -43,20 +43,45 @@ impl Lookup {
         })
     }
 
-    fn launch(&self, output: Vec<String>) -> Result<Streamlink, StreamError> {
+    fn launch(
+        &self,
+        state: &SharedStreaming,
+        output: Vec<String>,
+    ) -> Result<Streamlink, StreamError> {
         let auth_config = crate::twitch_web_auth::streamlink_auth_config()
             .map_err(|error| StreamError::Message(error.to_string()))?;
-        let mut command = Command::new(&self.program);
+        let mut args = Vec::new();
         if let Some(config) = &auth_config {
-            command.arg("--config").arg(config.path());
+            args.push("--config".to_owned());
+            args.push(config.path().to_string_lossy().into_owned());
         }
-        command
-            .args(&self.options)
-            .args(output)
-            .args(&self.target)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+        args.extend_from_slice(&self.options);
+        args.extend(output);
+        args.extend_from_slice(&self.target);
+        let warm = run_warm(state, &self.program, &args);
+        crate::diagnostics::log_event(
+            crate::diagnostics::DebugCategory::Windows,
+            "streamlink.launch",
+            &format!("warm={}", warm.is_some()),
+        );
+        if let Some(streamlink) = warm {
+            return Ok(Streamlink {
+                auth_config,
+                ..streamlink
+            });
+        }
+        let mut command = Command::new(&self.program);
+        command.args(args).stdin(Stdio::null());
+        Streamlink::spawn(command, auth_config)
+    }
+}
+
+impl Streamlink {
+    fn spawn(
+        mut command: Command,
+        auth_config: Option<crate::twitch_web_auth::StreamlinkAuthConfig>,
+    ) -> Result<Self, StreamError> {
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -67,11 +92,17 @@ impl Lookup {
         // The player Streamlink may spawn joins the job, so stopping can kill
         // the whole tree.
         let job = assign_job(&child);
-        Ok(Streamlink {
+        Ok(Self {
             child,
             job,
             auth_config,
         })
+    }
+
+    fn stop(mut self) {
+        terminate_job(&mut self.job);
+        let _ = self.child.kill();
+        wait_child_timeout(&mut self.child, Duration::from_secs(2));
     }
 }
 
@@ -81,12 +112,6 @@ impl Prepared {
         self.lookup == *lookup
             && self.since.elapsed() < PREPARED_FOR
             && matches!(self.streamlink.child.try_wait(), Ok(None))
-    }
-
-    fn discard(mut self) {
-        terminate_job(&mut self.streamlink.job);
-        let _ = self.streamlink.child.kill();
-        wait_child_timeout(&mut self.streamlink.child, Duration::from_secs(2));
     }
 }
 
@@ -124,7 +149,7 @@ pub fn prepare_stream(state: &SharedStreaming, req: &LaunchRequest) -> Result<()
         return Ok(());
     }
     if let Some(old) = slot.take() {
-        old.discard();
+        old.streamlink.stop();
     }
     let port = free_loopback_port()?;
     crate::diagnostics::log_event(
@@ -132,7 +157,7 @@ pub fn prepare_stream(state: &SharedStreaming, req: &LaunchRequest) -> Result<()
         "streamlink.prepare",
         &format!("channel={}", req.channel),
     );
-    let streamlink = lookup.launch(serve_on(port))?;
+    let streamlink = lookup.launch(state, serve_on(port))?;
     // Nobody would stop it after a crash.
     end_with_app(&streamlink.job, true);
     let since = Instant::now();
@@ -161,6 +186,6 @@ fn take_prepared(state: &StreamingState, lookup: &Lookup) -> Option<Prepared> {
 fn discard_prepared(state: &StreamingState, which: impl Fn(&Prepared) -> bool) {
     let mut slot = state.prepared.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(old) = slot.take_if(|known| which(known)) {
-        old.discard();
+        old.streamlink.stop();
     }
 }

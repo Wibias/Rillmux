@@ -82,6 +82,8 @@ pub const STREAMING_RUNTIME: &str = concat!(
     "\n",
     include_str!("../../src/backend/streaming/runtime/prepare.rs"),
     "\n",
+    include_str!("../../src/backend/streaming/runtime/warm.rs"),
+    "\n",
     include_str!("../../src/backend/streaming/runtime/start.rs"),
     "\n",
     include_str!("../../src/backend/streaming/runtime/sessions.rs"),

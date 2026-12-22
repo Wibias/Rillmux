@@ -602,6 +602,7 @@ fn begin_offline_goodbye(
 pub struct StreamingState {
     inner: Mutex<HashMap<String, LiveSession>>,
     prepared: Mutex<Option<Prepared>>,
+    warm: Mutex<WarmSlot>,
 }
 
 impl StreamingState {
@@ -609,6 +610,7 @@ impl StreamingState {
         Self {
             inner: Mutex::new(HashMap::new()),
             prepared: Mutex::new(None),
+            warm: Mutex::default(),
         }
     }
 }

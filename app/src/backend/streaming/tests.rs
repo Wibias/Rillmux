@@ -60,7 +60,7 @@ mod tests {
         let mut taken = take_prepared(&state, &lookup("a")).expect("it fits");
         assert!(take_prepared(&state, &lookup("a")).is_none());
         assert!(matches!(taken.streamlink.child.try_wait(), Ok(None)));
-        taken.discard();
+        taken.streamlink.stop();
 
         put(prepared("30", Instant::now() - PREPARED_FOR));
         assert!(take_prepared(&state, &lookup("a")).is_none());
@@ -71,6 +71,42 @@ mod tests {
         ended.streamlink.child.wait().unwrap();
         put(ended);
         assert!(take_prepared(&state, &lookup("a")).is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_warm_streamlink_takes_its_arguments_later() {
+        let state = Arc::new(StreamingState::new());
+        let settled = || {
+            let until = Instant::now() + Duration::from_secs(20);
+            while state.warm.lock().unwrap().starting {
+                assert!(Instant::now() < until, "still loading");
+                thread::sleep(Duration::from_millis(10));
+            }
+        };
+        keep_warm(&state, Some("C:/nowhere/bin/streamlinkw.exe".into()));
+        settled();
+        assert!(state.warm.lock().unwrap().wanted.is_none(), "given up");
+
+        // Only release builds and developers have the bundled one.
+        let Some(program) = bundled_streamlink() else {
+            return;
+        };
+        // An installed one is found as `\\?\C:\...`.
+        let program = program.canonicalize().unwrap();
+        keep_warm(&state, Some(program.clone()));
+        settled();
+        let args = ["--version".to_owned()];
+        assert!(run_warm(&state, Path::new("other"), &args).is_none());
+        let mut streamlink = run_warm(&state, &program, &args).expect("loaded");
+        let mut said = String::new();
+        let stdout = streamlink.child.stdout.as_mut().unwrap();
+        stdout.read_to_string(&mut said).unwrap();
+        assert!(said.starts_with("streamlink "), "{said}");
+        settled();
+        assert!(state.warm.lock().unwrap().ready.is_some(), "the next one");
+        keep_warm(&state, None);
+        assert!(state.warm.lock().unwrap().ready.is_none());
     }
 
     include!("tests/chatterino_and_player.rs");

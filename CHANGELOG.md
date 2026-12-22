@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Streams start faster**: rest the pointer on a stream and Rillmux already looks it up, so a click only has to play it. It keeps one stream ready at a time, for up to a minute, and downloads no video until you click.
+- **Streams start faster**: rest the pointer on a stream and Rillmux already looks it up, so a click only has to play it. It keeps one stream ready at a time, for up to a minute, and downloads no video until you click. It also keeps one Streamlink loaded, which takes about 50 MB of memory. Turn both off with **Start streams faster** under **Settings → Streaming**.
 - **Multistream** shows the previews that Followed has already loaded, without loading them again.
 - Rillmux keeps category pictures and profile pictures for a week, so they show at once the next time.
 

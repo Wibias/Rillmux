@@ -24,6 +24,8 @@
   "qualityCustom": "Custom quality",
   "lowLatency": "Twitch low latency",
   "lowLatencyHint": "Passes --twitch-low-latency (closer to live). Cold start is dominated by Twitch playlist fetch (~2s), not this flag.",
+  "prepareStreams": "Start streams faster",
+  "prepareStreamsHint": "Looks a stream up while the pointer rests on it, and keeps one Streamlink loaded (about 50 MB of memory). No video is downloaded before you click.",
   "disableAds": "Filter Twitch ads",
   "disableAdsHint": "Opt-in. Passes --twitch-disable-ads. Can skip ad segments; not a major startup delay.",
   "channelPoints": "Channel Points presence (experimental)",

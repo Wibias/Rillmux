@@ -453,6 +453,21 @@ fn launch_request(settings: &Settings, stream: &Stream, watching: &Watching) -> 
     }
 }
 
+pub fn keep_streamlink_warm(app: &AppHandle, settings: &Settings) {
+    use crate::host::HostExt;
+    let Some(streaming) = app.shared_streaming() else {
+        return;
+    };
+    let on = settings.streaming.prepare_streams;
+    let source = settings.streamlink.clone();
+    host::runtime().spawn_blocking(move || {
+        let program =
+            streaming::resolve_streamlink(source.source.as_str(), Some(&source.custom_path));
+        let program = program.ok().filter(|_| on).map(|(path, _)| path);
+        streaming::keep_warm(&streaming, program);
+    });
+}
+
 pub fn hover(state: &mut State, stream: &Stream, over: bool) {
     let login = stream.login();
     let hovered = &mut state.watching.hovered;
@@ -476,7 +491,9 @@ pub fn hover(state: &mut State, stream: &Stream, over: bool) {
 
 fn prepare(state: &State, stream: &Stream) {
     let Some(app) = state.app.clone() else { return };
-    if state.watching.open_channels().contains(&stream.login()) {
+    if !state.settings.streaming.prepare_streams
+        || state.watching.open_channels().contains(&stream.login())
+    {
         return;
     }
     let request = launch_request(&state.settings, stream, &state.watching);

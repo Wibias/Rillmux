@@ -106,7 +106,7 @@
   "diskUseStreams": "Streams at once",
   "diskUseBitrate": "Mbit/s per stream",
   "diskUseBitrateHint": "720p is about 3 Mbit/s, 1080p is 6 to 8.",
-  "diskUseResult": "At most {{size}} of disk space",
+  "diskUseResult": "About {{size}} of disk space",
   "diskUseBack": "You can rewind up to {{hours}} hours. Takes about {{memory}} of memory on top.",
   "diskUseWear": "Over the hours open ({{hours}}), {{size}} are written. Every day, that is {{yearly}} a year. A 1 TB SSD is typically rated for about 600 TB in total.",
   "playerMpvAutoCatchUp": "Auto catch-up when behind live",

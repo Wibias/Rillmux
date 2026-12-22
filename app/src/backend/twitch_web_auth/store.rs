@@ -59,18 +59,26 @@ pub(crate) fn login_changes() -> u64 {
     LOGIN_CHANGES.load(Ordering::SeqCst)
 }
 
-fn save_auth(auth: &StoredWebsiteAuth) -> Result<(), TwitchWebAuthError> {
+/// Call it after the change: a lookup that starts before still gets the old
+/// login and must not count as up to date.
+fn login_changed() {
     LOGIN_CHANGES.fetch_add(1, Ordering::SeqCst);
+}
+
+fn save_auth(auth: &StoredWebsiteAuth) -> Result<(), TwitchWebAuthError> {
     let payload = serde_json::to_string(auth)?;
-    entry_for(KEYRING_SERVICE)?
+    let saved = entry_for(KEYRING_SERVICE)?
         .set_password(&payload)
-        .map_err(|error| TwitchWebAuthError::Keyring(error.to_string()))
+        .map_err(|error| TwitchWebAuthError::Keyring(error.to_string()));
+    login_changed();
+    saved
 }
 
 fn clear_auth() -> Result<(), TwitchWebAuthError> {
-    LOGIN_CHANGES.fetch_add(1, Ordering::SeqCst);
-    delete_service(KEYRING_SERVICE)?;
-    delete_service(KEYRING_SERVICE_LEGACY)
+    let cleared =
+        delete_service(KEYRING_SERVICE).and_then(|()| delete_service(KEYRING_SERVICE_LEGACY));
+    login_changed();
+    cleared
 }
 
 #[allow(dead_code)]

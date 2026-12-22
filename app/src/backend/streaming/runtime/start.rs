@@ -218,7 +218,6 @@ pub fn start_stream(
                     rewind_disk_bytes,
                     volume: effective_volume,
                     fired: Arc::new(AtomicBool::new(false)),
-                    goodbye: Arc::new(AtomicBool::new(false)),
                     osd: Mutex::new(String::new()),
                     no_close,
                 }));

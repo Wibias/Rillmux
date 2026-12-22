@@ -229,8 +229,6 @@ struct FastPlayerCtx {
     volume: f64,
     /// Guards one-time loadfile across the stdout/stderr watcher threads.
     fired: Arc<AtomicBool>,
-    /// Guards one-time offline goodbye across the stdout/stderr watchers.
-    goodbye: Arc<AtomicBool>,
     /// Last loading-phase text shown on the idle player's OSD (dedupe).
     osd: Mutex<String>,
     no_close: bool,
@@ -613,6 +611,9 @@ pub struct StreamingState {
     inner: Mutex<HashMap<String, LiveSession>>,
     prepared: Mutex<Option<Prepared>>,
     warm: Mutex<WarmSlot>,
+    /// Counts the changes to what is loaded ahead of a click, so that work
+    /// queued before the newest one does nothing.
+    ahead_revision: AtomicU64,
 }
 
 impl StreamingState {
@@ -621,6 +622,15 @@ impl StreamingState {
             inner: Mutex::new(HashMap::new()),
             prepared: Mutex::new(None),
             warm: Mutex::default(),
+            ahead_revision: AtomicU64::new(0),
         }
+    }
+
+    pub fn ahead_revision(&self) -> u64 {
+        self.ahead_revision.load(Ordering::SeqCst)
+    }
+
+    pub fn next_ahead_revision(&self) -> u64 {
+        self.ahead_revision.fetch_add(1, Ordering::SeqCst) + 1
     }
 }

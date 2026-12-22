@@ -73,16 +73,21 @@ impl Warm {
     }
 }
 
-pub fn keep_warm(state: &SharedStreaming, program: Option<PathBuf>) {
-    if program.is_none() {
-        discard_prepared(state, |_| true);
-    }
+/// `revision` is the one the caller got when the setting changed.
+pub fn keep_warm(state: &SharedStreaming, revision: u64, program: Option<PathBuf>) {
     let mut slot = state.warm.lock().unwrap_or_else(|e| e.into_inner());
+    if revision != state.ahead_revision() {
+        return;
+    }
     let other = slot
         .ready
         .take_if(|warm| Some(&warm.program) != program.as_ref());
+    let off = program.is_none();
     slot.wanted = program;
     drop(slot);
+    if off {
+        discard_prepared(state, |_| true);
+    }
     if let Some(other) = other {
         other.streamlink.stop();
     }

@@ -392,11 +392,11 @@ fn the_disk_calculator_follows_its_answers() {
         s.form.tab = Tab::Player;
     });
     click(&mut rt, "disk-help");
-    assert!(shows(&rt, "At most 10.0 GB"), "the limit");
+    assert!(shows(&rt, "About 10.0 GB"), "the limit");
     assert!(shows(&rt, "up to 2.7 hours. Takes about 162 MB"));
     assert!(shows(&rt, "14.4 GB"), "4 hours of one stream at 8 Mbit/s");
     click(&mut rt, "disk-streams-2");
     click(&mut rt, "disk-hours-1");
     click(&mut rt, "disk-mbit-6");
-    assert!(shows(&rt, "At most 5.4 GB"), "still below the limit");
+    assert!(shows(&rt, "About 5.4 GB"), "still below the limit");
 }

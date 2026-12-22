@@ -38,6 +38,9 @@ fn spawn_output_readers(
     handoff_done: Arc<AtomicBool>,
     fast: Option<Arc<FastPlayerCtx>>,
 ) {
+    // Only the reader that finishes last knows everything Streamlink said, so
+    // it decides how the session ends.
+    let reading = Arc::new(AtomicU64::new(2));
     let drain = |pipe: Box<dyn std::io::Read + Send>,
                  app: AppHandle,
                  state: SharedStreaming,
@@ -45,16 +48,13 @@ fn spawn_output_readers(
                  channel: String,
                  replace_ids: Vec<String>,
                  handoff_done: Arc<AtomicBool>,
-                 fast: Option<Arc<FastPlayerCtx>>,
-                 emit_lines: bool| {
+                 fast: Option<Arc<FastPlayerCtx>>| {
+        let reading = reading.clone();
         thread::spawn(move || {
             let reader = BufReader::new(pipe);
             for line in reader.lines().map_while(Result::ok) {
                 let trimmed = line.trim();
                 if trimmed.is_empty() {
-                    continue;
-                }
-                if !emit_lines {
                     continue;
                 }
                 // Fast start: Streamlink's local HTTP server is up — attach
@@ -134,8 +134,9 @@ fn spawn_output_readers(
                     player_left(trimmed)
                         && fx.fired.load(Ordering::SeqCst)
                         && reloads_on_enter(&fx.fallback_argv)
-                        && !fx.goodbye.swap(true, Ordering::SeqCst)
                 }) {
+                    // Leaves without counting down, so the other reader does not
+                    // end the session it hands over.
                     if let Some((fx, stdout, stderr)) = reload_stream(&state, &id, &channel, fx) {
                         spawn_output_readers(
                             app,
@@ -206,6 +207,9 @@ fn spawn_output_readers(
                     );
                 }
             }
+            if reading.fetch_sub(1, Ordering::SeqCst) > 1 {
+                return;
+            }
             // Streamlink closed its pipes: the stream ended or it died.
             if let Some(fx) = fast.as_ref() {
                 if fx.no_close {
@@ -213,7 +217,7 @@ fn spawn_output_readers(
                 } else if !fx.reload && !fx.fired.load(Ordering::SeqCst) {
                     // Never attached playback — nothing to show; close now.
                     close_session_player(&state, &id, true);
-                } else if !fx.goodbye.swap(true, Ordering::SeqCst) {
+                } else {
                     // Show branded offline screen for a few seconds, then quit.
                     begin_offline_goodbye(
                         app.clone(),
@@ -222,9 +226,6 @@ fn spawn_output_readers(
                         channel.clone(),
                         fx.pipe.clone(),
                     );
-                    return;
-                } else {
-                    // Sibling drain thread already started goodbye.
                     return;
                 }
             }
@@ -249,7 +250,6 @@ fn spawn_output_readers(
         replace_ids.clone(),
         handoff_done.clone(),
         fast.clone(),
-        true,
     );
     drain(
         Box::new(stderr),
@@ -260,7 +260,6 @@ fn spawn_output_readers(
         replace_ids,
         handoff_done,
         fast,
-        true,
     );
 }
 

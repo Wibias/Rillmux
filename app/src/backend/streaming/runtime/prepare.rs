@@ -137,7 +137,11 @@ fn starts_fast(req: &LaunchRequest) -> bool {
         && req.player_input.as_deref().unwrap_or("default") == "default"
 }
 
-pub fn prepare_stream(state: &SharedStreaming, req: &LaunchRequest) -> Result<(), StreamError> {
+pub fn prepare_stream(
+    state: &SharedStreaming,
+    revision: u64,
+    req: &LaunchRequest,
+) -> Result<(), StreamError> {
     // The web browser option opens a browser, which only a click may do.
     if !starts_fast(req) || req.webbrowser.unwrap_or(false) {
         return Ok(());
@@ -145,6 +149,9 @@ pub fn prepare_stream(state: &SharedStreaming, req: &LaunchRequest) -> Result<()
     let lookup = Lookup::new(req)?;
     // Held while Streamlink starts, so a click meanwhile finds it.
     let mut slot = state.prepared.lock().unwrap_or_else(|e| e.into_inner());
+    if revision != state.ahead_revision() {
+        return Ok(());
+    }
     if slot.as_mut().is_some_and(|known| known.fits(&lookup)) {
         return Ok(());
     }

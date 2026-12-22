@@ -455,11 +455,12 @@ pub fn keep_streamlink_warm(app: &AppHandle, settings: &Settings) {
     };
     let on = settings.streaming.prepare_streams;
     let source = settings.streamlink.clone();
+    let revision = streaming.next_ahead_revision();
     host::runtime().spawn_blocking(move || {
         let program =
             streaming::resolve_streamlink(source.source.as_str(), Some(&source.custom_path));
         let program = program.ok().filter(|_| on).map(|(path, _)| path);
-        streaming::keep_warm(&streaming, program);
+        streaming::keep_warm(&streaming, revision, program);
     });
 }
 
@@ -491,14 +492,15 @@ fn prepare(state: &State, stream: &Stream) {
     {
         return;
     }
+    use crate::host::HostExt;
+    let Some(streaming) = app.shared_streaming() else {
+        return;
+    };
     let request = launch_request(&state.settings, stream, &state.watching);
+    let revision = streaming.ahead_revision();
     host::runtime().spawn_blocking(move || {
-        use crate::host::HostExt;
-        let Some(streaming) = app.shared_streaming() else {
-            return;
-        };
         // The click reports what is wrong.
-        if let Err(error) = streaming::prepare_stream(&streaming, &request) {
+        if let Err(error) = streaming::prepare_stream(&streaming, revision, &request) {
             diagnostics::log_line(&format!("[prepare] {error}"));
         }
     });

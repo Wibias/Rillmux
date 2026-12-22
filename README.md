@@ -61,7 +61,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 Deep links: `stg://watch/<channel-login>`.
 
-Coming from 0.5.x: its updater installs 0.6.0 over the old app, with your settings and logins. If you installed the old app from the `.msi`, the new one lands beside it; remove the old **Rillmux** under **Windows Settings → Apps** afterwards.
+Coming from 0.5.x: its updater installs the new version over the old app, with your settings and logins. If you installed the old app from the `.msi`, it lands beside it; remove the old **Rillmux** under **Windows Settings → Apps** afterwards.
 
 ## Develop
 

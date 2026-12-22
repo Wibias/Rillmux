@@ -73,6 +73,16 @@ mod tests {
         assert!(take_prepared(&state, &lookup("a")).is_none());
     }
 
+    #[test]
+    fn an_older_setting_does_not_load_streamlink_again() {
+        let state = Arc::new(StreamingState::new());
+        let (on, off) = (state.next_ahead_revision(), state.next_ahead_revision());
+        keep_warm(&state, off, None);
+        keep_warm(&state, on, Some("C:/nowhere/bin/streamlinkw.exe".into()));
+        let slot = state.warm.lock().unwrap();
+        assert!(slot.wanted.is_none() && !slot.starting);
+    }
+
     #[cfg(windows)]
     #[test]
     fn a_warm_streamlink_takes_its_arguments_later() {
@@ -84,7 +94,8 @@ mod tests {
                 thread::sleep(Duration::from_millis(10));
             }
         };
-        keep_warm(&state, Some("C:/nowhere/bin/streamlinkw.exe".into()));
+        let keep_warm = |program| keep_warm(&state, state.next_ahead_revision(), program);
+        keep_warm(Some("C:/nowhere/bin/streamlinkw.exe".into()));
         settled();
         assert!(state.warm.lock().unwrap().wanted.is_none(), "given up");
 
@@ -94,7 +105,7 @@ mod tests {
         };
         // An installed one is found as `\\?\C:\...`.
         let program = program.canonicalize().unwrap();
-        keep_warm(&state, Some(program.clone()));
+        keep_warm(Some(program.clone()));
         settled();
         let args = ["--version".to_owned()];
         assert!(run_warm(&state, Path::new("other"), &args).is_none());
@@ -105,7 +116,7 @@ mod tests {
         assert!(said.starts_with("streamlink "), "{said}");
         settled();
         assert!(state.warm.lock().unwrap().ready.is_some(), "the next one");
-        keep_warm(&state, None);
+        keep_warm(None);
         assert!(state.warm.lock().unwrap().ready.is_none());
     }
 

@@ -108,7 +108,7 @@ fn stop_backend(state: &mut State, _: &mut Tx) {
     let Some(app) = &state.app else { return };
     channel_points_realtime::clear();
     if let Some(streaming) = app.shared_streaming() {
-        streaming::keep_warm(&streaming, None);
+        streaming::keep_warm(&streaming, streaming.next_ahead_revision(), None);
         let _ = streaming::stop_all(&streaming);
     }
     streaming::close_owned_chatterino();

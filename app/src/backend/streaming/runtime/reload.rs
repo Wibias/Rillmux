@@ -33,7 +33,6 @@ impl FastPlayerCtx {
             rewind_disk_bytes: None,
             volume: self.volume,
             fired: Arc::default(),
-            goodbye: Arc::default(),
             osd: Mutex::default(),
             no_close: self.no_close,
         }
@@ -107,12 +106,12 @@ fn settle_reload(state: &StreamingState, id: &str, attached: bool) {
 
 /// Lets a session end whose player stays open; others say goodbye first.
 fn reload_failed(state: &StreamingState, id: &str, fx: &FastPlayerCtx) {
-    if fx.no_close {
-        if let Ok(mut map) = state.inner.lock() {
-            if let Some(session) = map.get_mut(id) {
-                session.offline_until = None;
-            }
+    if !fx.no_close {
+        return;
+    }
+    if let Ok(mut map) = state.inner.lock() {
+        if let Some(session) = map.get_mut(id) {
+            session.offline_until = None;
         }
     }
-    fx.goodbye.store(false, Ordering::SeqCst);
 }

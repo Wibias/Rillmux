@@ -56,10 +56,7 @@ fn move_overlay_hwnd(hwnd: *mut core::ffi::c_void, x: i32, y: i32, width: i32, h
 }
 
 #[cfg(windows)]
-pub fn fit_overlay_webview(win: &tauri::WebviewWindow, width: i32, height: i32) {
-    let Ok(hwnd) = win.hwnd() else {
-        return;
-    };
+pub fn fit_overlay_webview(win: &HostWindow, width: i32, height: i32) {
     let width = width.max(1);
     let height = height.max(1);
     #[link(name = "user32")]
@@ -82,7 +79,7 @@ pub fn fit_overlay_webview(win: &tauri::WebviewWindow, width: i32, height: i32) 
     const SWP_NOACTIVATE: u32 = 0x0010;
     const SWP_FRAMECHANGED: u32 = 0x0020;
     let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
-    let ptr = hwnd.0;
+    let ptr = crate::host::window_hwnd(win);
     unsafe {
         if ptr.is_null() || IsWindow(ptr) == 0 {
             return;
@@ -93,15 +90,12 @@ pub fn fit_overlay_webview(win: &tauri::WebviewWindow, width: i32, height: i32) 
             let _ = SetWindowPos(child, std::ptr::null_mut(), 0, 0, width, height, flags);
         }
     }
-    let _ = win.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
+    crate::host::set_size(win, width, height);
 }
 
 #[cfg(not(windows))]
-pub fn fit_overlay_webview(win: &tauri::WebviewWindow, width: i32, height: i32) {
-    let _ = win.set_size(tauri::PhysicalSize::new(
-        width.max(1) as u32,
-        height.max(1) as u32,
-    ));
+pub fn fit_overlay_webview(win: &HostWindow, width: i32, height: i32) {
+    crate::host::set_size(win, width, height);
 }
 
 /// Player first, then owned Chatterino. Main-window fallback is frontend-owned.

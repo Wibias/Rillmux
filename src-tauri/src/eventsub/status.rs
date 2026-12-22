@@ -9,7 +9,7 @@ use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use crate::host::{AppHandle, Emitter};
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
 use tokio::time::Instant;

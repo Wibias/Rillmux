@@ -147,10 +147,7 @@ fn raise_poll_overlay() {
     let Some(app) = DOCK_APP.get() else {
         return;
     };
-    let Some(win) = app.get_webview_window("poll-overlay") else {
-        return;
-    };
-    let Ok(hwnd) = win.hwnd() else {
+    let Some(win) = app.host_window("poll-overlay") else {
         return;
     };
     #[link(name = "user32")]
@@ -172,7 +169,7 @@ fn raise_poll_overlay() {
     const SWP_SHOWWINDOW: u32 = 0x0040;
     const SWP_NOACTIVATE: u32 = 0x0010;
     const SW_SHOWNA: i32 = 8;
-    let ptr = hwnd.0;
+    let ptr = crate::host::window_hwnd(&win);
     if ptr.is_null() {
         return;
     }

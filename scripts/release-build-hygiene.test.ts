@@ -31,7 +31,7 @@ describe("release build hygiene", () => {
     expect(pkg).toContain("--blocking warning");
     expect(source).toContain("run: npm run doctor");
     const gate = source.slice(source.indexOf("  ci:"));
-    expect(gate).toContain("needs: [changes, frontend, rust, react-doctor, verifier]");
+    expect(gate).toContain("needs: [changes, frontend, rust, rune, react-doctor, verifier]");
   });
 
   it("runs every verifier regression file in the Windows verifier job", async () => {

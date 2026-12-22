@@ -41,7 +41,7 @@ pub fn init(app: AppHandle) {
         return;
     }
     debug_raid("eventsub.supervisor.start", "started=true");
-    tauri::async_runtime::spawn(async move {
+    crate::host::spawn(async move {
         run_supervisor(app).await;
     });
 }

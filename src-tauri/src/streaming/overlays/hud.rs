@@ -2,25 +2,22 @@
 
 /// Keep the HUD above its mpv window without WS_EX_TOPMOST (other apps stay in front).
 pub fn restack_hud_above_player(app: &AppHandle, label: &str) {
-    let Some(win) = app.get_webview_window(label) else {
+    let Some(win) = app.host_window(label) else {
         return;
     };
     #[cfg(windows)]
     {
-        let Ok(hwnd) = win.hwnd() else {
-            return;
-        };
-        if !is_hwnd_alive(hwnd.0) {
+        if !is_hwnd_alive(crate::host::window_hwnd(&win)) {
             return;
         }
-        restack_hud_hwnd(app, &win, label);
+        restack_hud_hwnd(&win, label);
     }
     #[cfg(not(windows))]
-    let _ = win.set_always_on_top(false);
+    let _ = win;
 }
 
 pub fn restack_all_points_huds(app: &AppHandle) {
-    for (label, _) in app.webview_windows() {
+    for label in app.host_window_labels() {
         if label.starts_with("points-hud-") {
             restack_hud_above_player(app, &label);
         }
@@ -28,27 +25,17 @@ pub fn restack_all_points_huds(app: &AppHandle) {
 }
 
 #[cfg(windows)]
-fn restack_hud_hwnd(app: &AppHandle, win: &tauri::WebviewWindow, label: &str) {
+fn restack_hud_hwnd(win: &HostWindow, label: &str) {
     let Some(channel) = points_hud_channel_from_label(label) else {
         return;
     };
     let Some(player) = find_player_window(channel) else {
         return;
     };
-    let Ok(hud) = win.hwnd() else {
-        return;
-    };
-    let hud_ptr = hud.0;
-    let main_ptr = app
-        .get_webview_window("main")
-        .and_then(|w| w.hwnd().ok())
-        .map(|h| h.0)
-        .filter(|p| !p.is_null())
-        .unwrap_or(std::ptr::null_mut());
+    let hud_ptr = crate::host::window_hwnd(win);
     if hud_ptr.is_null() || player.is_null() {
         return;
     }
-    let _ = main_ptr;
     #[link(name = "user32")]
     unsafe extern "system" {
         fn GetWindow(hwnd: *mut core::ffi::c_void, cmd: u32) -> *mut core::ffi::c_void;
@@ -170,19 +157,16 @@ pub fn place_hud_overlay(
     height: i32,
     force: bool,
 ) {
-    let Some(win) = app.get_webview_window(label) else {
+    let Some(win) = app.host_window(label) else {
         return;
     };
     #[cfg(windows)]
     {
-        let Ok(hwnd) = win.hwnd() else {
-            return;
-        };
-        if !is_hwnd_alive(hwnd.0) {
+        if !is_hwnd_alive(crate::host::window_hwnd(&win)) {
             return;
         }
     }
-    let _ = win.set_min_size(Some(tauri::Size::Physical(tauri::PhysicalSize::new(1, 1))));
+    crate::host::clear_min_size(&win);
     restack_hud_above_player(app, label);
     let desired = OverlayRect {
         x,
@@ -190,14 +174,7 @@ pub fn place_hud_overlay(
         width,
         height,
     };
-    let current = win.outer_position().ok().and_then(|pos| {
-        win.outer_size().ok().map(|size| OverlayRect {
-            x: pos.x,
-            y: pos.y,
-            width: size.width as i32,
-            height: size.height as i32,
-        })
-    });
+    let current = crate::host::outer_rect(&win);
     let keepout = main_window_caption_avoid(app).map(|avoid| OverlayRect {
         x: avoid.x,
         y: avoid.y,
@@ -208,10 +185,8 @@ pub fn place_hud_overlay(
         return;
     }
     #[cfg(windows)]
-    if let Ok(hwnd) = win.hwnd() {
-        move_overlay_hwnd(hwnd.0, x, y, width, height);
-    }
-    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    move_overlay_hwnd(crate::host::window_hwnd(&win), x, y, width, height);
+    crate::host::set_position(&win, x, y);
     fit_overlay_webview(&win, width, height);
 }
 

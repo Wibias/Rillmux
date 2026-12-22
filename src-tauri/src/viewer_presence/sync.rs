@@ -95,7 +95,7 @@ pub async fn sync(
         let worker_state = state.clone();
         let worker_viewer_id = viewer_id.clone();
         let worker_token = token.clone();
-        tauri::async_runtime::spawn(async move {
+        crate::host::spawn(async move {
             run_worker(
                 worker_state,
                 target,

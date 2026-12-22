@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -18,6 +17,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::AsRawHandle;
 
 use crate::branding::{PLAYER_WINDOW_PREFIX, PLAYER_WINDOW_PREFIX_LEGACY};
+use crate::host::{AppHandle, Emitter, HostExt, HostWindow};
 use crate::doctor::{find_chatterino_path, find_mpv_path, find_streamlink_path, which_on_path};
 
 /// Cached tool paths so every `stream_start` does not re-walk PATH/fallbacks.

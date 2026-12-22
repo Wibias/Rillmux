@@ -285,6 +285,15 @@ fn start_dock_visibility_watchdog() {
                         .unwrap_or(u64::MAX);
                     if chatterino_watchdog_should_relaunch(false, true, last_set, elapsed, 2_000) {
                         if let Ok(_launch) = chatterino_launch_lock().try_lock() {
+                            // A launch may have finished since the look above.
+                            let launched = owned_chatterino_pid()
+                                .lock()
+                                .ok()
+                                .and_then(|g| *g)
+                                .is_some_and(pid_is_alive);
+                            if launched {
+                                continue;
+                            }
                             if let Ok(mut g) = last_chatterino_watchdog_relaunch().lock() {
                                 *g = Some(Instant::now());
                             }

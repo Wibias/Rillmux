@@ -13,6 +13,7 @@ mod dock;
 mod doctor;
 mod eventsub;
 mod helix;
+mod host;
 mod http;
 mod overlay;
 mod streaming;

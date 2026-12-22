@@ -12,12 +12,12 @@ fn bundled_streamlink() -> Option<PathBuf> {
         dir.join("streamlink").join("bin").join("streamlinkw.exe"),
         dir.join("streamlink").join("streamlinkw.exe"),
         // Dev: relative to src-tauri/resources
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        PathBuf::from(crate::host::DEV_BACKEND_DIR)
             .join("resources")
             .join("streamlink")
             .join("bin")
             .join("streamlinkw.exe"),
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        PathBuf::from(crate::host::DEV_BACKEND_DIR)
             .join("resources")
             .join("streamlink")
             .join("streamlinkw.exe"),

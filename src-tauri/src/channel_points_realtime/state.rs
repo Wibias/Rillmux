@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use crate::host::{AppHandle, Emitter};
 use tokio::net::TcpStream;
 use tokio::sync::Notify;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -137,7 +137,7 @@ fn ensure_supervisor() {
         return;
     }
     debug_credit("hermes.supervisor.start", "started=true");
-    tauri::async_runtime::spawn(async {
+    crate::host::spawn(async {
         run_supervisor().await;
     });
 }

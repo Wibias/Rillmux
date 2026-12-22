@@ -96,27 +96,16 @@ fn dwm_caption_buttons_screen(
 }
 
 pub fn main_window_caption_avoid(app: &AppHandle) -> Option<OverlayRect> {
-    let win = app.get_webview_window("main")?;
-    let scale = win
-        .scale_factor()
-        .ok()
-        .filter(|value| value.is_finite() && *value > 0.0)
-        .unwrap_or(1.0);
-    let inner_pos = win.inner_position().ok()?;
-    let inner_size = win.inner_size().ok()?;
+    let win = app.host_window("main")?;
     let plugin = caption_avoid_from_main(
-        OverlayRect {
-            x: inner_pos.x,
-            y: inner_pos.y,
-            width: inner_size.width as i32,
-            height: inner_size.height as i32,
-        },
-        scale,
+        crate::host::inner_rect(&win)?,
+        crate::host::scale_factor(&win),
     );
     #[cfg(windows)]
     {
-        if let (Ok(hwnd), Ok(outer)) = (win.hwnd(), win.outer_position()) {
-            if let Some(dwm) = dwm_caption_buttons_screen(hwnd.0, outer.x, outer.y) {
+        let hwnd = crate::host::window_hwnd(&win);
+        if let Some(outer) = crate::host::outer_rect(&win).filter(|_| !hwnd.is_null()) {
+            if let Some(dwm) = dwm_caption_buttons_screen(hwnd, outer.x, outer.y) {
                 return Some(union_overlay_rect(plugin, dwm));
             }
         }

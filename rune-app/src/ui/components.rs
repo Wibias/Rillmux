@@ -1,0 +1,303 @@
+//! Buttons, fields, and panels used on more than one page.
+
+use rune::{
+    col, el, icon, row, spacer, text, text_input, Color, Cursor, El, Icon, TextEdit, TextStyle, Tx,
+};
+
+use crate::state::State;
+use crate::theme::Theme;
+
+pub const REGULAR: u16 = 400;
+pub const MEDIUM: u16 = 500;
+pub const SEMIBOLD: u16 = 600;
+pub const BOLD: u16 = 700;
+
+pub const NAV_WIDTH: f32 = 232.0;
+pub const PAGE_X: f32 = 18.4;
+/// Room for the scrollbar beside a list.
+pub const SCROLLBAR: f32 = 12.0;
+
+pub trait Off {
+    /// Dim and disable a finished control when `off`.
+    fn off(self, off: bool) -> El;
+}
+
+impl Off for El {
+    fn off(self, off: bool) -> El {
+        if off {
+            self.disabled(true).cursor(Cursor::Default).dim(0.45)
+        } else {
+            self
+        }
+    }
+}
+
+pub fn style(size: f32, weight: u16) -> TextStyle {
+    TextStyle::new(size, weight as _)
+}
+
+/// One line that ends in `…` when it does not fit.
+pub fn line(content: impl Into<String>, size: f32, weight: u16, color: Color) -> El {
+    text(content.into())
+        .font(style(size, weight))
+        .color(color)
+        .min_w(0.0)
+        .truncate()
+}
+
+/// Text that wraps.
+pub fn paragraph(content: impl Into<String>, size: f32, color: Color) -> El {
+    text(content.into())
+        .font(style(size, REGULAR))
+        .color(color)
+        .w_full()
+        .wrap()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    Primary,
+    Secondary,
+}
+
+/// Focusable box that behaves as a button. Callers add `.on_press(…)`.
+fn button_box(key: impl Into<String>, label: impl Into<String>, t: &Theme) -> El {
+    row()
+        .key(key.into())
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .focus_ring(2.0, 1.0, t.accent_light)
+        .center()
+        .shrink()
+        .radius(4.0)
+}
+
+pub fn button(key: impl Into<String>, label: &str, look: Look, t: &Theme) -> El {
+    let base = button_box(key, label, t).h(32.0).px(12.0);
+    let (base, color) = match look {
+        Look::Primary => (base.fill(t.accent).hover_fill(t.accent_hover), Color::WHITE),
+        Look::Secondary => (
+            base.fill(t.elevated)
+                .hover_fill(t.hover)
+                .border(1.0, t.border),
+            t.text,
+        ),
+    };
+    base.child(line(label, 13.0, SEMIBOLD, color).a11y_hidden())
+}
+
+/// Square button with only an icon; `label` is its tooltip and accessible name.
+pub fn icon_button(
+    key: impl Into<String>,
+    glyph: &'static Icon,
+    label: &str,
+    size: f32,
+    active: bool,
+    t: &Theme,
+) -> El {
+    let (fill, border, color) = if active {
+        (t.accent_soft, t.accent_line, t.accent_light)
+    } else {
+        (t.elevated, t.border, t.muted)
+    };
+    button_box(key, label, t)
+        .size(size, size)
+        .fill(fill)
+        .hover_fill(if active { t.accent_soft } else { t.hover })
+        .border(1.0, border)
+        .help(label.to_owned())
+        .child(icon(glyph, 18.0).color(color))
+}
+
+// Each part of the field differs between its callers.
+#[allow(clippy::too_many_arguments)]
+/// Text field with an optional icon and a trailing hint such as `Ctrl K`.
+pub fn field(
+    key: &'static str,
+    edit: &TextEdit,
+    placeholder: &str,
+    glyph: Option<&'static Icon>,
+    hint: Option<&str>,
+    t: &Theme,
+    access: fn(&mut State) -> &mut TextEdit,
+    submit: fn(&mut State, &mut Tx),
+) -> El {
+    let mut frame = row()
+        .h(37.6)
+        .px(12.0)
+        .gap(8.0)
+        .center_y()
+        .radius(4.0)
+        .fill(t.elevated)
+        .border(1.0, t.border)
+        .hover_border(t.border_strong);
+    if let Some(glyph) = glyph {
+        frame = frame.child(icon(glyph, 17.0).color(t.muted));
+    }
+    frame = frame.child(
+        text_input(edit, style(13.6, REGULAR))
+            .key(key)
+            .label(placeholder)
+            .placeholder(placeholder, t.faint)
+            .color(t.text)
+            .grow(1.0)
+            .min_w(0.0)
+            .no_focus_ring()
+            .on_edit(access)
+            .on_submit(submit),
+    );
+    if let Some(hint) = hint.filter(|_| edit.text.is_empty()) {
+        frame = frame.child(line(hint, 10.9, MEDIUM, t.faint));
+    }
+    frame
+}
+
+/// 60px strip at the top of a page: title, what it is, and its actions.
+pub fn subbar(title: &str, lede: &str, t: &Theme, actions: Vec<El>) -> El {
+    row()
+        .key("subbar")
+        .w_full()
+        .min_h(60.0)
+        .px(PAGE_X)
+        .gap(16.0)
+        .center_y()
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(
+            row()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(12.0)
+                .items_baseline()
+                .child(line(title, 26.4, 300, t.text).role("heading"))
+                .child(line(lede, 13.1, REGULAR, t.muted).shrink()),
+        )
+        .children(actions)
+}
+
+/// Scrolling page body for content that is not a virtual list.
+pub fn scroll_body(key: &'static str, content: El) -> El {
+    col()
+        .key(key)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(rune::ScrollSpec {
+            stick_bottom: false,
+        })
+        // Its own box: `content` may be a card with padding of its own.
+        .child(
+            col()
+                .w_full()
+                .px(PAGE_X)
+                .pt(15.2)
+                .pb(21.6)
+                .child(content.w_full()),
+        )
+}
+
+pub fn empty(title: &str, body: &str, t: &Theme, action: Option<El>) -> El {
+    col()
+        .w_full()
+        .padding(24.0)
+        .gap(8.0)
+        .items_start()
+        .radius(4.0)
+        .fill(t.elevated)
+        .border(1.0, t.border)
+        .child(line(title, 15.0, SEMIBOLD, t.text))
+        .children((!body.is_empty()).then(|| paragraph(body, 13.0, t.muted)))
+        .children(action.map(|action| action.mt(6.0)))
+}
+
+pub fn error_panel(message: &str, detail: Option<&str>, t: &Theme) -> El {
+    row()
+        .key("page-error")
+        .role("alert")
+        .w_full()
+        .px(12.0)
+        .py(9.6)
+        .gap(12.0)
+        .center_y()
+        .radius(4.0)
+        .fill(t.elevated.mix(t.danger, 0.09))
+        .border(1.0, t.border.mix(t.danger, 0.45))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
+                .child(line(message, 13.0, SEMIBOLD, t.text))
+                .children(detail.map(|detail| paragraph(detail, 12.0, t.muted))),
+        )
+}
+
+pub fn retry_button(t: &Theme) -> El {
+    button("retry", crate::i18n::t("common:retry"), Look::Secondary, t)
+        .on_press(|s: &mut State| s.reload())
+}
+
+pub fn avatar(s: &State, login: &str, name: &str, size: f32, t: &Theme) -> El {
+    let user = s.users.get(login);
+    let image = user.and_then(|user| s.images.small(&user.profile_image_url, size));
+    let base = el()
+        .size(size, size)
+        .radius(size / 2.0)
+        .center()
+        .fill(t.hover);
+    match image {
+        Some(image) => base.pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
+        None => {
+            let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
+            base.child(line(initial, size * 0.42, BOLD, t.muted))
+        }
+    }
+}
+
+/// Anchored panel under the button `anchor`, closed by a click outside or Escape.
+pub fn popover(anchor: &'static str, width: f32, t: &Theme, content: El) -> El {
+    content
+        .key(format!("{anchor}-panel"))
+        .w(width)
+        .padding(12.0)
+        .radius(6.0)
+        .fill(t.elevated)
+        .border(1.0, t.border_strong)
+        .anchored_fit(anchor, rune::Side::Bottom, rune::Align::End, 6.0)
+        .modal(true, |s: &mut State| s.open_panel = None)
+}
+
+pub fn toggle_panel(s: &mut State, panel: &'static str) {
+    s.open_panel = (s.open_panel != Some(panel)).then_some(panel);
+}
+
+/// Label and explanation on the left, a switch on the right.
+pub fn check_row(key: impl Into<String>, label: &str, on: bool, t: &Theme) -> El {
+    let knob = el().size(14.0, 14.0).radius(7.0).fill(Color::WHITE);
+    let track = row()
+        .size(34.0, 20.0)
+        .px(3.0)
+        .center_y()
+        .radius(10.0)
+        .fill(if on { t.accent } else { t.border_strong })
+        .children(on.then(spacer))
+        .child(knob);
+    row()
+        .key(key.into())
+        .role("switch")
+        .label(label)
+        .checked(on)
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .focus_ring(2.0, 1.0, t.accent_light)
+        .w_full()
+        .min_h(32.0)
+        .gap(12.0)
+        .center_y()
+        .radius(4.0)
+        .child(line(label, 13.0, MEDIUM, t.text).grow(1.0).a11y_hidden())
+        .child(track)
+}

@@ -111,7 +111,7 @@ unsafe extern "system" fn on_player_layout_win_event(
     let Some(app) = PLAYER_LAYOUT_APP.get() else {
         return;
     };
-    let Some(state) = app.try_state::<SharedStreaming>() else {
+    let Some(state) = app.shared_streaming() else {
         return;
     };
     let Ok(map) = state.inner.lock() else {

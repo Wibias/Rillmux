@@ -72,6 +72,7 @@
   "mainSideTop": "Top",
   "mainSideBottom": "Bottom",
   "retryStreams": "Retry streams delay (seconds)",
+  "playerInput": "Player input",
   "playerInputDefault": "Standard (stdin)",
   "playerInputFifo": "Named pipe / FIFO",
   "playerInputHttp": "Continuous HTTP",

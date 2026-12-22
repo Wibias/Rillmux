@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned
+
+- Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
+- Further parity and polish as we dogfood releases
+
+## [0.6.0] - 2026-12-22
+
 ### Added
 
 - **Rillmux Rune (preview)**, a second app with the same features on a native interface. It opens faster and needs less memory. It has its own installer and its own updates, and installs beside Rillmux.
@@ -15,11 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A finished Channel Points poll disappears right away. It could stay on screen for up to ten seconds and hide a new prediction.
 - Docked chat no longer opens twice when a chat launch finishes just as Rillmux is about to repeat it.
-
-### Planned
-
-- Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
-- Further parity and polish as we dogfood releases
 
 ## [0.5.31] - 2026-12-20
 

@@ -1,6 +1,6 @@
 [package]
 name = "rillmux-rune"
-version = "0.5.31"
+version = "0.6.0"
 description = "Rillmux on the Rune UI framework"
 authors = ["Wibias"]
 edition = "2021"

@@ -136,6 +136,21 @@ fn hls_reload_error_is_not_fatal() {
 }
 
 #[test]
+fn only_a_player_that_left_reloads_the_stream() {
+    assert!(player_left("[cli][info] HTTP connection closed"));
+    assert!(!player_left("[cli][info] Stream ended"));
+    let reloads = |args: &str| {
+        let args: Vec<String> = args.split(' ').map(str::to_owned).collect();
+        reloads_on_enter(&args)
+    };
+    assert!(reloads("--mute=yes --loop-playlist=inf --loop-file=inf"));
+    assert!(reloads("--loop-playlist"));
+    // A channel's own arguments come last and win.
+    assert!(!reloads("--loop-playlist=inf --loop-playlist=no"));
+    assert!(!reloads("--loop-file=inf"));
+}
+
+#[test]
 fn cli_error_is_fatal() {
     let (phase, ready) = classify_line("[cli][error] Failed to start player: mpv");
     assert_eq!(phase, "error");

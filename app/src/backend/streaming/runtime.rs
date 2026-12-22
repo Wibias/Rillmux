@@ -5,6 +5,7 @@
 
 include!("runtime/status.rs");
 include!("runtime/handoff.rs");
+include!("runtime/reload.rs");
 include!("runtime/prepare.rs");
 include!("runtime/warm.rs");
 include!("runtime/start.rs");

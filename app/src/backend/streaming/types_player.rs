@@ -220,6 +220,10 @@ struct FastPlayerCtx {
     player_path: PathBuf,
     /// Dock argv for the fallback respawn (IPC failed): mpv <args> <url>.
     fallback_argv: Vec<String>,
+    /// How to ask for the stream again on a reload.
+    lookup: Lookup,
+    /// The player already showed this stream, so its volume stays.
+    reload: bool,
     rewind_disk_bytes: Option<u64>,
     /// `--volume=` target from the composed args (booster aware).
     volume: f64,

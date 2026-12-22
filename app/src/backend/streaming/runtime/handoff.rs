@@ -83,10 +83,18 @@ fn spawn_output_readers(
                                 Duration::from_secs(5),
                             )
                             .is_ok();
+                            if fx.reload {
+                                settle_reload(&state2, &id2, attached);
+                                if !attached {
+                                    return;
+                                }
+                            }
                             if attached {
                                 // Image/idle sessions leave mute/aid in a bad
                                 // state (speaker "!"); force audible playback.
-                                mpv_ensure_audible(&fx.pipe, fx.volume);
+                                if !fx.reload {
+                                    mpv_ensure_audible(&fx.pipe, fx.volume);
+                                }
                                 // Clear the loading-phase show-text now that
                                 // video frames are on screen.
                                 let _ = mpv_ipc_command(
@@ -121,6 +129,28 @@ fn spawn_output_readers(
                         });
                         continue;
                     }
+                }
+                if let Some(fx) = fast.as_ref().filter(|fx| {
+                    player_left(trimmed)
+                        && fx.fired.load(Ordering::SeqCst)
+                        && reloads_on_enter(&fx.fallback_argv)
+                        && !fx.goodbye.swap(true, Ordering::SeqCst)
+                }) {
+                    if let Some((fx, stdout, stderr)) = reload_stream(&state, &id, &channel, fx) {
+                        spawn_output_readers(
+                            app,
+                            state,
+                            id,
+                            channel,
+                            stdout,
+                            stderr,
+                            replace_ids,
+                            handoff_done,
+                            Some(Arc::new(fx)),
+                        );
+                        return;
+                    }
+                    reload_failed(&state, &id, fx);
                 }
                 let status = display_status(trimmed);
                 let (phase, ready) = classify_line(trimmed);
@@ -180,7 +210,7 @@ fn spawn_output_readers(
             if let Some(fx) = fast.as_ref() {
                 if fx.no_close {
                     // Leave the pre-launched player; prune the Streamlink session.
-                } else if !fx.fired.load(Ordering::SeqCst) {
+                } else if !fx.reload && !fx.fired.load(Ordering::SeqCst) {
                     // Never attached playback — nothing to show; close now.
                     close_session_player(&state, &id, true);
                 } else if !fx.goodbye.swap(true, Ordering::SeqCst) {

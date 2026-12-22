@@ -213,6 +213,8 @@ pub fn start_stream(
                     port,
                     player_path: player_path.clone(),
                     fallback_argv: dock_argv,
+                    lookup: lookup.clone(),
+                    reload: false,
                     rewind_disk_bytes,
                     volume: effective_volume,
                     fired: Arc::new(AtomicBool::new(false)),

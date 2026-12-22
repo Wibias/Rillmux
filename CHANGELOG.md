@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Pictures no longer stay blank for many seconds when one connection to Twitch stalls. Rillmux gives up on it quickly and loads them over another one.
+- **Enter in mpv reloads the stream again.** It used to end the stream and say that the streamer went offline.
 
 ## [0.6.0] - 2026-12-22
 

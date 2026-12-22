@@ -62,14 +62,11 @@ mod tests {
         assert!(matches!(taken.streamlink.child.try_wait(), Ok(None)));
         taken.discard();
 
-        // Twitch's answer is too old.
         put(prepared("30", Instant::now() - PREPARED_FOR));
         assert!(take_prepared(&state, &lookup("a")).is_none());
-        // What nobody clicked goes.
         discard_prepared(&state, |_| true);
         assert!(state.prepared.lock().unwrap().is_none());
 
-        // Streamlink has ended: the channel was offline.
         let mut ended = prepared("1", Instant::now());
         ended.streamlink.child.wait().unwrap();
         put(ended);

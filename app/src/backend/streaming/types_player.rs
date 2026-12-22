@@ -601,7 +601,6 @@ fn begin_offline_goodbye(
 
 pub struct StreamingState {
     inner: Mutex<HashMap<String, LiveSession>>,
-    /// At most one stream is looked up ahead of a click.
     prepared: Mutex<Option<Prepared>>,
 }
 

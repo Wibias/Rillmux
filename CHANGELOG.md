@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing a player window no longer counts as the stream going offline.
 - The raid countdown appears as soon as the streamer starts the raid. Rillmux used to miss it and only noticed the raid once it had left.
 - Polls and predictions update live, as Twitch sends them.
+- Voting in a Channel Points poll uses the request Twitch accepts today. Twitch had turned down every vote.
 
 ## [0.5.31] - 2026-12-20
 

@@ -155,33 +155,29 @@ pub async fn vote_poll(
     }
     let client_version = current_client_version().await;
     let cost = cost.min(1_000_000);
-    let payloads = [
-        vote_poll_query_payload(poll_id.trim(), choice_id.trim(), cost),
-        vote_in_poll_query_payload(poll_id.trim(), choice_id.trim(), cost),
-    ];
-    let mut last_error = None;
-    for payload in payloads {
-        let (status, body) = post_web_gql(
-            &payload,
-            &channel_login,
-            &points_auth.token,
-            &client_version,
-        )
-        .await?;
-        if !status.is_success() {
-            last_error = Some(ChannelPointsError::Message(format!(
-                "Twitch rejected the poll vote (HTTP {status})"
-            )));
-            continue;
-        }
-        if let Some(message) = gql_error_message(&body) {
-            last_error = Some(ChannelPointsError::Message(message));
-            continue;
-        }
-        return refresh(&channel_login, true).await;
+    let payload = vote_in_poll_payload(
+        poll_id.trim(),
+        choice_id.trim(),
+        &points_auth.user_id,
+        &uuid::Uuid::new_v4().to_string(),
+        cost,
+    );
+    let (status, body) = post_web_gql(
+        &payload,
+        &channel_login,
+        &points_auth.token,
+        &client_version,
+    )
+    .await?;
+    if !status.is_success() {
+        return Err(ChannelPointsError::Message(format!(
+            "Twitch rejected the poll vote (HTTP {status})"
+        )));
     }
-    Err(last_error
-        .unwrap_or_else(|| ChannelPointsError::Message("Twitch rejected the poll vote".into())))
+    if let Some(message) = gql_error_message(&body).or_else(|| vote_in_poll_error(&body)) {
+        return Err(ChannelPointsError::Message(message));
+    }
+    refresh(&channel_login, true).await
 }
 
 pub async fn vote_prediction(

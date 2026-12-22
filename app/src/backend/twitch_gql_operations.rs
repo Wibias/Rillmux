@@ -39,11 +39,7 @@ pub(crate) const CHANNEL_POINTS_CONTEXT_HASHES: [&str; 4] = [
 ];
 pub(crate) const VIEWABLE_POLL_HASHES: [&str; 1] =
     ["d37a38ac165e9a15c26cd631d70070ee4339d48ff4975053e622b918ce638e0f"];
-pub(crate) const VIEWABLE_POLL_QUERIES: [&str; 3] = [
-    r#"query ViewableChannelPoll($login: String!) { channel(name: $login) { currentPoll { id title status remainingDurationMilliseconds settings { communityPointsVotes { isEnabled cost } } self { voter { choices { pollChoice { id } } } } choices { id title totalVoters votes { total communityPoints } } } } }"#,
-    r#"query ViewableChannelPoll($login: String!) { user(login: $login) { channel { currentPoll { id title status remainingDurationMilliseconds settings { communityPointsVotes { isEnabled cost } } self { voter { choices { pollChoice { id } } } } choices { id title totalVoters votes { total communityPoints } } } } } }"#,
-    r#"query ViewableChannelPoll($login: String!) { user(login: $login) { currentPoll { id title status remainingDurationMilliseconds settings { communityPointsVotes { isEnabled cost } } choices { id title totalVoters votes { total communityPoints } } } } }"#,
-];
+pub(crate) const VIEWABLE_POLL_QUERY: &str = r#"query ViewableChannelPoll($login: String!) { user(login: $login) { viewablePoll { id title status remainingDurationMilliseconds settings { communityPointsVotes { isEnabled cost } } self { voter { choices { pollChoice { id } } } } choices { id title totalVoters votes { total communityPoints } } } } }"#;
 pub(crate) const CHANNEL_POINTS_PREDICTION_CONTEXT_HASH: &str =
     "beb846598256b75bd7c1fe54a80431335996153e358ca9c7837ce7bb83d7d383";
 pub(crate) const PREDICTION_QUERY: &str = r#"query ViewablePredictions($login: String!) { channel(name: $login) { id activePredictionEvents { id title status createdAt predictionWindowSeconds outcomes { id title totalPoints totalUsers } self { prediction { points outcome { id } } } } } }"#;
@@ -54,8 +50,7 @@ pub(crate) const MAKE_PREDICTION_HASH: &str =
 pub(crate) const MAKE_PREDICTION_QUERY: &str = r#"mutation MakePrediction($input: MakePredictionInput!) { makePrediction(input: $input) { error { code } prediction { id points outcome { id } event { id title status } } } }"#;
 pub(crate) const CLAIM_COMMUNITY_POINTS_HASH: &str =
     "46aaeebe02c99afdf4fc97c7c0cba964124bf6b0af229395f1f6d1feed05b3d0";
-pub(crate) const VOTE_POLL_QUERY: &str = r#"mutation VotePoll($input: VotePollInput!) { votePoll(input: $input) { poll { id title status remainingDurationMilliseconds settings { communityPointsVotes { isEnabled cost } } choices { id title totalVoters votes { total communityPoints } } } } }"#;
-pub(crate) const VOTE_IN_POLL_QUERY: &str = r#"mutation VoteInPoll($input: VoteInPollInput!) { voteInPoll(input: $input) { poll { id } } }"#;
+pub(crate) const VOTE_IN_POLL_QUERY: &str = r#"mutation VoteInPoll($input: VoteInPollInput!) { voteInPoll(input: $input) { error { code } } }"#;
 
 const NO_HASHES: &[&str] = &[];
 const NO_FALLBACKS: &[QueryFallback] = &[];
@@ -64,20 +59,10 @@ const POLL_HASHES: &[&str] = &VIEWABLE_POLL_HASHES;
 const PREDICTION_CONTEXT_HASHES: &[&str] = &[CHANNEL_POINTS_PREDICTION_CONTEXT_HASH];
 const MAKE_PREDICTION_HASHES: &[&str] = &[MAKE_PREDICTION_HASH];
 const CLAIM_HASHES: &[&str] = &[CLAIM_COMMUNITY_POINTS_HASH];
-const POLL_FALLBACKS: &[QueryFallback] = &[
-    QueryFallback {
-        operation_name: "ViewableChannelPoll",
-        document: VIEWABLE_POLL_QUERIES[0],
-    },
-    QueryFallback {
-        operation_name: "ViewableChannelPoll",
-        document: VIEWABLE_POLL_QUERIES[1],
-    },
-    QueryFallback {
-        operation_name: "ViewableChannelPoll",
-        document: VIEWABLE_POLL_QUERIES[2],
-    },
-];
+const POLL_FALLBACKS: &[QueryFallback] = &[QueryFallback {
+    operation_name: "ViewableChannelPoll",
+    document: VIEWABLE_POLL_QUERY,
+}];
 const PREDICTION_FALLBACKS: &[QueryFallback] = &[
     QueryFallback {
         operation_name: "ViewablePredictions",
@@ -96,16 +81,10 @@ const MAKE_PREDICTION_FALLBACKS: &[QueryFallback] = &[QueryFallback {
     operation_name: "MakePrediction",
     document: MAKE_PREDICTION_QUERY,
 }];
-const VOTE_POLL_FALLBACKS: &[QueryFallback] = &[
-    QueryFallback {
-        operation_name: "VotePoll",
-        document: VOTE_POLL_QUERY,
-    },
-    QueryFallback {
-        operation_name: "VoteInPoll",
-        document: VOTE_IN_POLL_QUERY,
-    },
-];
+const VOTE_IN_POLL_FALLBACKS: &[QueryFallback] = &[QueryFallback {
+    operation_name: "VoteInPoll",
+    document: VOTE_IN_POLL_QUERY,
+}];
 
 #[allow(dead_code)]
 pub(crate) const OPERATIONS: &[PrivateGqlOperation] = &[
@@ -140,10 +119,10 @@ pub(crate) const OPERATIONS: &[PrivateGqlOperation] = &[
         query_fallbacks: NO_FALLBACKS,
     },
     PrivateGqlOperation {
-        family: "VotePoll",
+        family: "VoteInPoll",
         auth: PrivateGqlAuth::Website,
         persisted_hashes: NO_HASHES,
-        query_fallbacks: VOTE_POLL_FALLBACKS,
+        query_fallbacks: VOTE_IN_POLL_FALLBACKS,
     },
 ];
 
@@ -191,7 +170,7 @@ mod tests {
     fn vote_poll_never_sends_an_unverified_persisted_hash() {
         let vote = OPERATIONS
             .iter()
-            .find(|operation| operation.family == "VotePoll")
+            .find(|operation| operation.family == "VoteInPoll")
             .unwrap();
         assert!(vote.persisted_hashes.is_empty());
         assert_eq!(
@@ -199,7 +178,7 @@ mod tests {
                 .iter()
                 .map(|fallback| fallback.operation_name)
                 .collect::<Vec<_>>(),
-            vec!["VotePoll", "VoteInPoll"]
+            vec!["VoteInPoll"]
         );
     }
 

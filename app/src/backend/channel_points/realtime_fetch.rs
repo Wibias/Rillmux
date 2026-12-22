@@ -158,20 +158,14 @@ async fn fetch_viewable_poll(
             }
         }
     }
-    for query in VIEWABLE_POLL_QUERIES {
-        let payload = viewable_poll_query_payload(channel_login, query);
-        let Ok((status, body)) = post_web_gql(&payload, channel_login, token, client_version).await
-        else {
-            continue;
-        };
-        if !status.is_success() {
-            continue;
-        }
-        if let Some(poll) = parse_viewable_poll_body(&body) {
-            return Some(poll);
-        }
+    let payload = viewable_poll_query_payload(channel_login, VIEWABLE_POLL_QUERY);
+    let (status, body) = post_web_gql(&payload, channel_login, token, client_version)
+        .await
+        .ok()?;
+    if !status.is_success() {
+        return None;
     }
-    None
+    parse_viewable_poll_body(&body)
 }
 
 fn parse_helix_polls(body: &Value) -> Option<ChannelPointsPoll> {
@@ -382,6 +376,14 @@ fn make_prediction_error(body: &Value) -> Option<String> {
         }
         other => format!("Twitch rejected the prediction ({other})"),
     })
+}
+
+fn vote_in_poll_error(body: &Value) -> Option<String> {
+    let code = body
+        .pointer("/data/voteInPoll/error/code")
+        .and_then(Value::as_str)
+        .filter(|code| !code.is_empty())?;
+    Some(format!("Twitch rejected the poll vote ({code})"))
 }
 
 fn drop_cached_prediction(channel_login: &str) {

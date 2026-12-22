@@ -10,8 +10,8 @@ use crate::http::shared_client;
 use crate::twitch_gql_operations::{
     CHANNEL_POINTS_CONTEXT_HASHES, CHANNEL_POINTS_PREDICTION_CONTEXT_HASH,
     CLAIM_COMMUNITY_POINTS_HASH, MAKE_PREDICTION_HASH, MAKE_PREDICTION_QUERY, PREDICTION_QUERY,
-    PREDICTION_QUERY_BARE, PREDICTION_QUERY_USER, VIEWABLE_POLL_HASHES, VIEWABLE_POLL_QUERIES,
-    VOTE_IN_POLL_QUERY, VOTE_POLL_QUERY,
+    PREDICTION_QUERY_BARE, PREDICTION_QUERY_USER, VIEWABLE_POLL_HASHES, VIEWABLE_POLL_QUERY,
+    VOTE_IN_POLL_QUERY,
 };
 
 const TWITCH_URL: &str = "https://www.twitch.tv";
@@ -291,30 +291,25 @@ fn context_payload(channel_login: &str, hash: &str) -> Value {
     })
 }
 
-fn vote_poll_input(poll_id: &str, choice_id: &str, cost: u64) -> Value {
-    json!({
-        "pollID": poll_id,
-        "choiceID": choice_id,
-        "cost": cost
-    })
-}
-
-fn vote_poll_query_payload(poll_id: &str, choice_id: &str, cost: u64) -> Value {
-    json!({
-        "operationName": "VotePoll",
-        "query": VOTE_POLL_QUERY,
-        "variables": {
-            "input": vote_poll_input(poll_id, choice_id, cost)
-        }
-    })
-}
-
-fn vote_in_poll_query_payload(poll_id: &str, choice_id: &str, cost: u64) -> Value {
+/// `vote_id` identifies this one vote.
+fn vote_in_poll_payload(
+    poll_id: &str,
+    choice_id: &str,
+    user_id: &str,
+    vote_id: &str,
+    cost: u64,
+) -> Value {
     json!({
         "operationName": "VoteInPoll",
         "query": VOTE_IN_POLL_QUERY,
         "variables": {
-            "input": vote_poll_input(poll_id, choice_id, cost)
+            "input": {
+                "pollID": poll_id,
+                "choiceID": choice_id,
+                "userID": user_id,
+                "voteID": vote_id,
+                "tokens": { "channelPoints": cost }
+            }
         }
     })
 }

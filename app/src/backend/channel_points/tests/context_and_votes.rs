@@ -23,13 +23,30 @@ fn builds_prediction_context_payload() {
 }
 
 #[test]
-fn builds_vote_poll_query_payload_without_persisted_hash() {
-    let payload = vote_poll_query_payload("poll-1", "choice-2", 10);
-    assert_eq!(payload["operationName"], "VotePoll");
-    assert_eq!(payload["variables"]["input"]["pollID"], "poll-1");
-    assert_eq!(payload["variables"]["input"]["choiceID"], "choice-2");
-    assert_eq!(payload["variables"]["input"]["cost"], 10);
+fn a_poll_vote_has_every_field_twitch_requires() {
+    let payload = vote_in_poll_payload("poll-1", "choice-2", "user-3", "vote-4", 10);
+    assert_eq!(payload["operationName"], "VoteInPoll");
+    assert_eq!(
+        payload["variables"]["input"],
+        json!({
+            "pollID": "poll-1",
+            "choiceID": "choice-2",
+            "userID": "user-3",
+            "voteID": "vote-4",
+            "tokens": { "channelPoints": 10 }
+        })
+    );
     assert!(payload.get("extensions").is_none());
+}
+
+#[test]
+fn a_refused_poll_vote_is_an_error() {
+    let reply = |error: Value| json!({ "data": { "voteInPoll": { "error": error } } });
+    assert!(vote_in_poll_error(&reply(Value::Null)).is_none());
+    assert_eq!(
+        vote_in_poll_error(&reply(json!({ "code": "POLL_NOT_ACTIVE" }))).as_deref(),
+        Some("Twitch rejected the poll vote (POLL_NOT_ACTIVE)")
+    );
 }
 
 #[test]
@@ -308,29 +325,30 @@ fn parses_pubsub_channel_points_poll() {
 }
 
 #[test]
-fn parses_user_channel_current_poll() {
+fn parses_the_reply_to_the_poll_fallback() {
+    assert!(VIEWABLE_POLL_QUERY.contains("user(login: $login) { viewablePoll {"));
     let body = json!({
         "data": {
             "user": {
-                "channel": {
-                    "currentPoll": {
-                        "id": "poll-5",
-                        "title": "Game?",
-                        "status": "ACTIVE",
-                        "remainingDurationMilliseconds": 12_000,
-                        "settings": {
-                            "channelPointsVotes": { "isEnabled": true, "cost": 15 }
-                        },
-                        "choices": [
-                            { "id": "a", "title": "Yes", "votes": { "total": 2, "channelPoints": 2 } }
-                        ]
-                    }
+                "viewablePoll": {
+                    "id": "poll-5",
+                    "title": "Game?",
+                    "status": "ACTIVE",
+                    "remainingDurationMilliseconds": 12_000,
+                    "settings": {
+                        "communityPointsVotes": { "isEnabled": true, "cost": 15 }
+                    },
+                    "self": { "voter": { "choices": [{ "pollChoice": { "id": "a" } }] } },
+                    "choices": [
+                        { "id": "a", "title": "Yes", "votes": { "total": 2, "communityPoints": 2 } }
+                    ]
                 }
             }
         }
     });
     let poll = parse_viewable_poll_body(&body).expect("poll");
     assert_eq!(poll.id, "poll-5");
+    assert_eq!(poll.voted_choice_id.as_deref(), Some("a"));
     assert_eq!(poll.cost, 15);
     assert_eq!(poll.remaining_seconds, Some(12));
 }

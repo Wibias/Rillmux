@@ -9,10 +9,9 @@
     clippy::needless_range_loop
 )]
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
-use std::time::Duration;
 
 include!("dock/geometry.rs");
 include!("dock/config.rs");

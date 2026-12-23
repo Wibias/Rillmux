@@ -11,7 +11,7 @@ use rune::{Image, ImageCache, ImageId, Waker};
 use crate::{host, pictures};
 
 /// Enough for every list; past it the map is rebuilt from what is on screen.
-const MAX_REMEMBERED: usize = 600;
+const MAX_REMEMBERED: usize = 180;
 /// Small pictures keep this many pixels per point: sharp up to 200% scaling.
 const SMALL_SCALE: f32 = 2.0;
 
@@ -96,7 +96,13 @@ impl Images {
         }
     }
 
-    /// An image compiled into the program.
+    pub fn clear(&self) {
+        self.slots.borrow_mut().clear();
+        if let Ok(mut inbox) = self.inbox.lock() {
+            inbox.clear();
+        }
+    }
+
     pub fn embedded(&self, name: &str, bytes: &'static [u8]) -> Option<Image> {
         self.load(name.to_owned(), name, |loader, slot| {
             slot.decoding = Some(loader.cache.load_keyed(image_id(name), bytes));
@@ -296,5 +302,17 @@ mod tests {
         wait(&images);
         let image = ask(&images, "preview").unwrap();
         assert_eq!(image.wait(), Ok([16, 16]));
+    }
+
+    #[test]
+    fn clear_drops_cached_images_and_allows_reload() {
+        let images = Images::new(Arc::new(|| {}));
+        ask(&images, "preview?1");
+        deliver(&images, "preview?1", None);
+        wait(&images);
+        assert!(ask(&images, "preview?1").is_some());
+        images.clear();
+        assert!(images.slots.borrow().is_empty());
+        assert!(ask(&images, "preview?1").is_none());
     }
 }

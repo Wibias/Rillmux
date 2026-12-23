@@ -53,7 +53,10 @@ fn show(app: &AppHandle) {
 /// quits, even with overlay windows still open.
 pub fn on_close(state: &mut State, tx: &mut Tx) -> CloseResponse {
     match &state.app {
-        Some(app) if state.settings.gui.close_to_tray && state.tray.is_some() => app.ui().hide(),
+        Some(app) if state.settings.gui.close_to_tray && state.tray.is_some() => {
+            state.images.clear();
+            app.ui().hide();
+        }
         _ => tx.quit(),
     }
     CloseResponse::Defer

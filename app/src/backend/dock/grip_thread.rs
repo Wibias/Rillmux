@@ -38,15 +38,44 @@ fn cmd_queue() -> &'static Mutex<Vec<DockCmd>> {
 }
 
 #[cfg(windows)]
+static GRIP_THREAD_ID: AtomicU32 = AtomicU32::new(0);
+
+#[cfg(windows)]
+const WM_GRIP_CMD: u32 = 0x8000;
+
+pub(crate) fn grip_wait_timeout_ms(picker_open: bool) -> u32 {
+    if picker_open {
+        16
+    } else {
+        u32::MAX
+    }
+}
+
+#[cfg(windows)]
+fn wake_grip_thread() {
+    let tid = GRIP_THREAD_ID.load(Ordering::Acquire);
+    if tid == 0 {
+        return;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn PostThreadMessageW(tid: u32, msg: u32, wparam: usize, lparam: isize) -> i32;
+    }
+    unsafe {
+        let _ = PostThreadMessageW(tid, WM_GRIP_CMD, 0, 0);
+    }
+}
+
+#[cfg(windows)]
 fn post_cmd(cmd: DockCmd) {
     ensure_grip_thread();
     if let Ok(mut q) = cmd_queue().lock() {
-        // Coalesce z-order spam from the watchdog: only the latest dock anchor matters.
         if matches!(&cmd, DockCmd::RestackGrips(_)) {
             q.retain(|c| !matches!(c, DockCmd::RestackGrips(_)));
         }
         q.push(cmd);
     }
+    wake_grip_thread();
 }
 
 #[cfg(windows)]
@@ -122,6 +151,23 @@ pub fn restore_seam_grips() {
 
 #[cfg(windows)]
 fn grip_thread_main() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MsgWaitForMultipleObjects(
+            count: u32,
+            handles: *const *mut core::ffi::c_void,
+            wait_all: i32,
+            milliseconds: u32,
+            wake_mask: u32,
+        ) -> u32;
+    }
+    const QS_ALLINPUT: u32 = 0x04FF;
+
+    GRIP_THREAD_ID.store(unsafe { GetCurrentThreadId() }, Ordering::Release);
     let class_name = wide("StguiDockGrip");
     let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
     let wc = WndClassEx {
@@ -216,7 +262,16 @@ fn grip_thread_main() {
             dismiss_monitor_picker();
         }
         if !had {
-            thread::sleep(Duration::from_millis(16));
+            let has_pending_cmd = cmd_queue()
+                .lock()
+                .map(|q| !q.is_empty())
+                .unwrap_or(false);
+            if !has_pending_cmd {
+                let timeout = grip_wait_timeout_ms(PICKER_OPEN.load(Ordering::SeqCst));
+                unsafe {
+                    MsgWaitForMultipleObjects(0, std::ptr::null(), 0, timeout, QS_ALLINPUT);
+                }
+            }
         }
     }
 }

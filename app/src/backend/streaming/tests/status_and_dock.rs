@@ -469,3 +469,13 @@ fn raid_overlay_uses_player_inset_and_clamps_narrow_hosts() {
     });
     assert_eq!(narrow.width, 268);
 }
+
+#[test]
+fn watchdog_rescans_members_when_incomplete_or_interval_elapsed() {
+    assert!(watchdog_should_rescan_members(0, 2, 0, 2_000));
+    assert!(watchdog_should_rescan_members(1, 2, 100, 2_000));
+    assert!(!watchdog_should_rescan_members(2, 2, 500, 2_000));
+    assert!(watchdog_should_rescan_members(2, 2, 2_000, 2_000));
+    assert_eq!(crate::dock::grip_wait_timeout_ms(false), u32::MAX);
+    assert_eq!(crate::dock::grip_wait_timeout_ms(true), 16);
+}

@@ -12,6 +12,33 @@ fn restore_independent_chat(hwnd: *mut core::ffi::c_void) {
     }
 }
 
+pub(crate) fn watchdog_should_restack_grips(
+    anchor: Option<isize>,
+    last_anchor: Option<isize>,
+    transition: bool,
+) -> bool {
+    match anchor {
+        Some(a) if a != 0 => transition || last_anchor != Some(a),
+        _ => false,
+    }
+}
+
+#[cfg(windows)]
+fn hwnd_matches_pid(hwnd: *mut core::ffi::c_void, expected_pid: u32) -> bool {
+    if !is_hwnd_alive(hwnd) || expected_pid == 0 {
+        return false;
+    }
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetWindowThreadProcessId(hwnd: *mut core::ffi::c_void, pid: *mut u32) -> u32;
+    }
+    let mut pid = 0u32;
+    unsafe {
+        GetWindowThreadProcessId(hwnd, &mut pid);
+    }
+    pid == expected_pid
+}
+
 #[cfg(windows)]
 fn start_dock_visibility_watchdog() {
     static STARTED: AtomicBool = AtomicBool::new(false);
@@ -19,16 +46,14 @@ fn start_dock_visibility_watchdog() {
         return;
     }
     thread::spawn(|| {
-        // 0 = shown/normal, 1 = minimized as a group
         let mut group_minimized = false;
         let mut seam_suppressed = false;
         let mut mover_hidden = false;
         let mut previous_visible = Vec::<String>::new();
         let mut paired_chats = std::collections::HashMap::<String, isize>::new();
-        // Remember last-known member HWNDs. Once minimized, title/area scans
-        // often miss borderless mpv (iconic rect is ~160x28), so without a
-        // cache the watchdog never observes IsIconic and never syncs.
         let mut cached: Vec<*mut core::ffi::c_void> = Vec::new();
+        let mut cached_chat_hwnd: Option<(u32, *mut core::ffi::c_void)> = None;
+        let mut last_restacked_anchor: Option<isize> = None;
         let mut last_hwnd_count = 0usize;
         let mut last_focus: Option<DockFocusKind> = None;
         let mut last_popup = false;
@@ -91,8 +116,15 @@ fn start_dock_visibility_watchdog() {
                         restack_all_points_huds(app);
                     }
                 }
-                if let Some(anchor) = topmost_dock_member(&members) {
-                    crate::dock::restack_grips_above(anchor as isize);
+                let anchor = topmost_dock_member(&members);
+                let anchor_id = anchor.map(|h| h as isize);
+                if watchdog_should_restack_grips(anchor_id, last_restacked_anchor, changed) {
+                    if let Some(anchor) = anchor {
+                        crate::dock::restack_grips_above(anchor as isize);
+                        last_restacked_anchor = Some(anchor as isize);
+                    }
+                } else if anchor.is_none() {
+                    last_restacked_anchor = None;
                 }
                 sleep_ms = dock_watchdog_interval_ms(true, changed);
                 continue;
@@ -115,17 +147,29 @@ fn start_dock_visibility_watchdog() {
                     let mut players = dock_member_hwnds(&cfg.channels, false);
                     players.retain(|&hwnd| !is_hwnd_iconic(hwnd));
                     let anchor = topmost_dock_member(&players);
-                    if anchor.is_none() != mover_hidden {
+                    let visibility_changed = anchor.is_none() != mover_hidden;
+                    if visibility_changed {
                         mover_hidden = anchor.is_none();
+                        last_restacked_anchor = None;
                         if mover_hidden {
                             crate::dock::hide_grips();
                         } else {
                             crate::dock::show_grips();
                         }
                     }
-                    if let Some(hwnd) = anchor {
-                        crate::dock::restack_grips_above(hwnd as isize);
+                    let anchor_id = anchor.map(|h| h as isize);
+                    if watchdog_should_restack_grips(
+                        anchor_id,
+                        last_restacked_anchor,
+                        visibility_changed,
+                    ) {
+                        if let Some(a) = anchor_id {
+                            crate::dock::restack_grips_above(a);
+                            last_restacked_anchor = Some(a);
+                        }
                     }
+                } else {
+                    last_restacked_anchor = None;
                 }
                 sleep_ms = dock_watchdog_interval_ms(mover_only, false);
                 continue;
@@ -172,6 +216,7 @@ fn start_dock_visibility_watchdog() {
 
             if !group_minimized && any_iconic {
                 DOCK_GROUP_MINIMIZED.store(true, Ordering::SeqCst);
+                last_restacked_anchor = None;
                 crate::dock::hide_grips();
                 minimize_dock_group(&hwnds);
                 if let Some(app) = DOCK_APP.get() {
@@ -184,6 +229,7 @@ fn start_dock_visibility_watchdog() {
             if group_minimized {
                 if any_restored {
                     DOCK_GROUP_MINIMIZED.store(false, Ordering::SeqCst);
+                    last_restacked_anchor = None;
                     restore_dock_group(&cfg.channels, cfg.reserve_chat, &cfg.layout);
                     // Clears grip-minimized latch; Sync no-ops grips when unlinked.
                     crate::dock::show_grips();
@@ -215,20 +261,25 @@ fn start_dock_visibility_watchdog() {
                 }
             }
 
-            // Keep grey grips in the normal Z-order immediately above the
-            // highest mpv/owned Chatterino member. Foreign apps therefore cover
-            // the entire dock naturally; no divider enters the TOPMOST band.
             if cfg.linked {
-                if let Some(anchor) = topmost_dock_member(&hwnds) {
-                    crate::dock::restack_grips_above(anchor as isize);
+                let anchor = topmost_dock_member(&hwnds);
+                let anchor_id = anchor.map(|h| h as isize);
+                if watchdog_should_restack_grips(anchor_id, last_restacked_anchor, needs_fast) {
+                    if let Some(anchor) = anchor {
+                        crate::dock::restack_grips_above(anchor as isize);
+                        last_restacked_anchor = Some(anchor as isize);
+                    }
+                } else if anchor.is_none() {
+                    last_restacked_anchor = None;
                 }
-                // Preserve the existing poll-overlay focus behavior separately.
                 if matches!(
                     focus.unwrap_or(DockFocusKind::Unknown),
                     DockFocusKind::DockOrApp | DockFocusKind::Unknown
                 ) {
                     raise_poll_overlay();
                 }
+            } else {
+                last_restacked_anchor = None;
             }
 
             // Chatterino usercards/menus sit above the main chat window; seam
@@ -260,7 +311,16 @@ fn start_dock_visibility_watchdog() {
                         *g = Some(pid);
                     }
                     if let Some(target) = overlay_rect_from_reserved_chat() {
-                        let hwnd = find_main_window_for_pid(pid);
+                        let hwnd = match cached_chat_hwnd {
+                            Some((cpid, ch)) if cpid == pid && hwnd_matches_pid(ch, pid) => {
+                                Some(ch)
+                            }
+                            _ => {
+                                let found_chat = find_main_window_for_pid(pid);
+                                cached_chat_hwnd = found_chat.map(|ch| (pid, ch));
+                                found_chat
+                            }
+                        };
                         let visible = hwnd.and_then(dwm_visible_overlay_rect);
                         if chatterino_watchdog_should_place(
                             hwnd.is_some(),

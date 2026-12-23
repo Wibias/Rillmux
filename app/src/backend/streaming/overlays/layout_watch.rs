@@ -93,6 +93,15 @@ static PLAYER_LAYOUT_APP: OnceLock<AppHandle> = OnceLock::new();
 static PLAYER_LAYOUT_LAST_EMIT: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
 
 #[cfg(windows)]
+fn hwnd_is_visible_window(hwnd: *mut core::ffi::c_void) -> bool {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn IsWindowVisible(hwnd: *mut core::ffi::c_void) -> i32;
+    }
+    unsafe { IsWindowVisible(hwnd) != 0 }
+}
+
+#[cfg(windows)]
 unsafe extern "system" fn on_player_layout_win_event(
     _hook: *mut core::ffi::c_void,
     event: u32,
@@ -108,24 +117,31 @@ unsafe extern "system" fn on_player_layout_win_event(
     if !player_layout_event_relevant(event, id_object, id_child) {
         return;
     }
+    if !hwnd_is_visible_window(hwnd) {
+        return;
+    }
     let Some(app) = PLAYER_LAYOUT_APP.get() else {
         return;
     };
     let Some(state) = app.shared_streaming() else {
         return;
     };
-    let Ok(map) = state.inner.lock() else {
-        return;
-    };
-    let channels: Vec<String> = map
-        .values()
-        .map(|session| session.info.channel.clone())
-        .collect();
-    drop(map);
-    if channels.is_empty() {
+    let title = hwnd_window_title(hwnd);
+    if title.is_empty() {
         return;
     }
-    let Some(channel) = player_channel_for_title(&hwnd_window_title(hwnd), &channels) else {
+    let channel = {
+        let Ok(map) = state.inner.lock() else {
+            return;
+        };
+        if map.is_empty() {
+            return;
+        }
+        map.values()
+            .find(|session| player_window_title_matches(&title, &session.info.channel))
+            .map(|session| session.info.channel.clone())
+    };
+    let Some(channel) = channel else {
         return;
     };
     let now = Instant::now();

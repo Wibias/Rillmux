@@ -75,9 +75,6 @@ fn chatterino_has_overlay_popup() -> bool {
     if pid == 0 {
         return false;
     }
-    let Some(main) = find_main_window_for_pid(pid) else {
-        return false;
-    };
     #[link(name = "user32")]
     unsafe extern "system" {
         fn GetForegroundWindow() -> *mut core::ffi::c_void;
@@ -89,7 +86,7 @@ fn chatterino_has_overlay_popup() -> bool {
     const GW_OWNER: u32 = 4;
     unsafe {
         let fg = GetForegroundWindow();
-        if fg.is_null() || fg == main || IsWindowVisible(fg) == 0 {
+        if fg.is_null() || IsWindowVisible(fg) == 0 {
             return false;
         }
         let mut wpid = 0u32;
@@ -97,7 +94,12 @@ fn chatterino_has_overlay_popup() -> bool {
         if wpid != pid {
             return false;
         }
-        // Usercards are owned dialogs (or other non-main top-level) with real size.
+        let Some(main) = find_main_window_for_pid(pid) else {
+            return false;
+        };
+        if fg == main {
+            return false;
+        }
         let owner = GetWindow(fg, GW_OWNER);
         let mut rc = WinRect {
             left: 0,
@@ -113,7 +115,6 @@ fn chatterino_has_overlay_popup() -> bool {
         if w < 120 || h < 120 {
             return false;
         }
-        // Owned by main chat, or any other focused Chatterino window that isn't main.
         !owner.is_null() || fg != main
     }
 }

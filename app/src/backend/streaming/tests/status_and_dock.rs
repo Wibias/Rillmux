@@ -471,6 +471,16 @@ fn raid_overlay_uses_player_inset_and_clamps_narrow_hosts() {
 }
 
 #[test]
+fn watchdog_restacks_grips_only_on_anchor_change_or_transition() {
+    assert!(!watchdog_should_restack_grips(None, None, false));
+    assert!(!watchdog_should_restack_grips(Some(0), None, true));
+    assert!(watchdog_should_restack_grips(Some(101), None, false));
+    assert!(!watchdog_should_restack_grips(Some(101), Some(101), false));
+    assert!(watchdog_should_restack_grips(Some(101), Some(101), true));
+    assert!(watchdog_should_restack_grips(Some(202), Some(101), false));
+}
+
+#[test]
 fn watchdog_rescans_members_when_incomplete_or_interval_elapsed() {
     assert!(watchdog_should_rescan_members(0, 2, 0, 2_000));
     assert!(watchdog_should_rescan_members(1, 2, 100, 2_000));

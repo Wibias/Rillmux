@@ -262,10 +262,7 @@ fn grip_thread_main() {
             dismiss_monitor_picker();
         }
         if !had {
-            let has_pending_cmd = cmd_queue()
-                .lock()
-                .map(|q| !q.is_empty())
-                .unwrap_or(false);
+            let has_pending_cmd = cmd_queue().lock().map(|q| !q.is_empty()).unwrap_or(false);
             if !has_pending_cmd {
                 let timeout = grip_wait_timeout_ms(PICKER_OPEN.load(Ordering::SeqCst));
                 unsafe {

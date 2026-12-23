@@ -164,6 +164,7 @@ fn player_window_title_matches(title: &str, channel: &str) -> bool {
         || lower.starts_with(&legacy_mpv_window_title(channel))
 }
 
+#[cfg(test)]
 pub(crate) fn player_channel_for_title(title: &str, channels: &[String]) -> Option<String> {
     channels
         .iter()

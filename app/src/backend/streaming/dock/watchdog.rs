@@ -23,6 +23,15 @@ pub(crate) fn watchdog_should_restack_grips(
     }
 }
 
+pub(crate) fn watchdog_should_rescan_members(
+    cached_len: usize,
+    expected_len: usize,
+    elapsed_ms: u64,
+    rescan_interval_ms: u64,
+) -> bool {
+    cached_len < expected_len || elapsed_ms >= rescan_interval_ms
+}
+
 #[cfg(windows)]
 fn hwnd_matches_pid(hwnd: *mut core::ffi::c_void, expected_pid: u32) -> bool {
     if !is_hwnd_alive(hwnd) || expected_pid == 0 {
@@ -54,6 +63,8 @@ fn start_dock_visibility_watchdog() {
         let mut cached: Vec<*mut core::ffi::c_void> = Vec::new();
         let mut cached_chat_hwnd: Option<(u32, *mut core::ffi::c_void)> = None;
         let mut last_restacked_anchor: Option<isize> = None;
+        let mut last_member_scan: Option<Instant> = None;
+        let mut last_dock_channels = Vec::<String>::new();
         let mut last_hwnd_count = 0usize;
         let mut last_focus: Option<DockFocusKind> = None;
         let mut last_popup = false;
@@ -174,9 +185,21 @@ fn start_dock_visibility_watchdog() {
                 sleep_ms = dock_watchdog_interval_ms(mover_only, false);
                 continue;
             }
-            let found = dock_member_hwnds(&cfg.channels, cfg.reserve_chat);
-            // Drop destroyed windows from the cache; merge with fresh finds.
             cached.retain(|&h| is_hwnd_alive(h));
+            let expected_members = cfg.channels.len().min(8) + usize::from(cfg.reserve_chat);
+            let channels_changed = cfg.channels != last_dock_channels;
+            let elapsed_ms = last_member_scan
+                .map(|t| t.elapsed().as_millis() as u64)
+                .unwrap_or(u64::MAX);
+            let found = if channels_changed
+                || watchdog_should_rescan_members(cached.len(), expected_members, elapsed_ms, 2_000)
+            {
+                last_dock_channels = cfg.channels.clone();
+                last_member_scan = Some(Instant::now());
+                dock_member_hwnds(&cfg.channels, cfg.reserve_chat)
+            } else {
+                Vec::new()
+            };
             for &h in &found {
                 if !h.is_null() && !cached.contains(&h) {
                     cached.push(h);

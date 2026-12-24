@@ -83,13 +83,13 @@ Twitch Client ID for local builds: set `TWITCH_CLIENT_ID`, or use the documented
 
 ## Release (maintainers)
 
-Keep the version in sync in `package.json` and `app/Cargo.toml` (currently **0.6.1**).
+Keep the version in sync in `package.json` and `app/Cargo.toml` (currently **0.6.2**).
 
 Pushes to `main` or `master` expect a PR with green CI (`scripts` and `app`). A local `pre-push` hook runs `npm run ci`. Skip it only with `SKIP_CI_HOOK=1`. The Release workflow runs the same checks again before building the installer.
 
 ```bash
-git tag v0.6.1
-git push origin v0.6.1
+git tag v0.6.2
+git push origin v0.6.2
 ```
 
 That runs [`.github/workflows/release.yml`](.github/workflows/release.yml): fetch Streamlink → `cargo build` → NSIS installer and its updater signature → GitHub Release with auto-generated notes. Keep the narrative in [CHANGELOG.md](CHANGELOG.md) in sync when you cut a version.

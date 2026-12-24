@@ -479,3 +479,13 @@ fn watchdog_restacks_grips_only_on_anchor_change_or_transition() {
     assert!(watchdog_should_restack_grips(Some(101), Some(101), true));
     assert!(watchdog_should_restack_grips(Some(202), Some(101), false));
 }
+
+#[test]
+fn watchdog_rescans_members_when_incomplete_or_interval_elapsed() {
+    assert!(watchdog_should_rescan_members(0, 2, 0, 2_000));
+    assert!(watchdog_should_rescan_members(1, 2, 100, 2_000));
+    assert!(!watchdog_should_rescan_members(2, 2, 500, 2_000));
+    assert!(watchdog_should_rescan_members(2, 2, 2_000, 2_000));
+    assert_eq!(crate::dock::grip_wait_timeout_ms(false), u32::MAX);
+    assert_eq!(crate::dock::grip_wait_timeout_ms(true), 16);
+}

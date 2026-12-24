@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional Authenticode-signed installers once a Windows code-signing certificate is available in CI
 - Further parity and polish as we dogfood releases
 
+## [0.6.2] - 2026-12-24
+
+### Changed
+
+- **Lower background CPU usage while watching or idle**: the dock grip thread now waits for Windows messages instead of waking up 60 times a second, the dock watchdog skips redundant window scans and Z-order restacks while the layout is unchanged, and the player layout hook ignores invisible desktop windows without locking state.
+- **Lower memory usage over long sessions**: the in-memory image cache now caps at 180 remembered pictures instead of 600 and releases cached pictures when Rillmux hides to the system tray.
+
 ## [0.6.1] - 2026-12-22
 
 ### Added
